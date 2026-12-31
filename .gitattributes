@@ -1,0 +1,2 @@
+# Same line endings everywhere: the Linux package is built on Windows too
+* text=auto eol=lf
