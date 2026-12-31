@@ -1,0 +1,66 @@
+# ScreenshotTaker
+
+A screenshot tool with an annotation editor, in Rust. It is a port of the core of
+[Greenshot](https://github.com/greenshot/greenshot) without the uploads and Office plugins. It runs on
+Windows and Linux.
+
+It is not made or endorsed by the Greenshot team. Their name and logo are trademarks, so
+this project uses its own.
+
+## Use
+
+Windows: `cargo build --release`, then start `target/release/ScreenshotTaker.exe`. `scripts/Build and Run.ps1` does both.
+
+Linux: `sudo dnf install ./ScreenshotTaker-*.x86_64.rpm`, then start ScreenshotTaker from the application menu.
+`scripts/Build Linux RPM.ps1` builds this package on Windows and puts it in `dist`.
+`scripts/Build and Deploy to Fedora VM.ps1` also installs and starts it in a VMware machine, set at the top of the script.
+
+An icon appears next to the clock. From then on ScreenshotTaker starts at logon, the settings can turn that off.
+
+A capture opens in the editor and is copied to the clipboard. The settings can change both, for example to a menu that asks
+each time.
+
+Ctrl+PrintScreen captures a region you select. The icon's menu also captures a window, the full screen or the last region
+again. Those have no hotkeys, set them in the settings if you want.
+
+While selecting: Space switches between region and window, Z shows or hides the magnifier, the arrow keys move the mouse
+by a pixel (Ctrl: ten), Shift keeps the width or the height, Enter starts and ends a selection, Esc cancels.
+Press the right mouse button while you hold the left one to type the exact size, or change it with the arrows.
+
+Every capture also works as a command, see `ScreenshotTaker help`. Settings are in the settings window, or in
+`%APPDATA%\ScreenshotTaker\config\config.toml` (Linux: `~/.config/screenshottaker/config.toml`).
+
+### Linux
+
+- KDE: the hotkey is set in System Settings > Keyboard > Shortcuts. Ctrl+PrintScreen works after the installation, also when
+  ScreenshotTaker isn't running.
+- Other desktops with Wayland ask once for permission to take pictures, and for the hotkeys. This needs their "portal" to
+  support it.
+- X11: ScreenshotTaker listens to the hotkeys itself, like on Windows.
+- It captures the monitor with the mouse. Wayland doesn't tell programs where windows are, so capturing a window is done by
+  KDE and isn't possible on other desktops with Wayland.
+- The colors and the font follow the desktop.
+
+## Code
+
+| File | |
+|---|---|
+| `capture.rs`, `capture_linux.rs` | takes the picture, lists the windows |
+| `overlay.rs` | the capture screen: selection, magnifier, menu |
+| `editor.rs`, `settings.rs` | the editor and the settings window |
+| `theme.rs`, `widgets.rs` | colors, icons, buttons and other controls |
+| `doc.rs` | image, objects, undo |
+| `render.rs`, `effects.rs` | drawing, used by the screen and the export |
+| `output.rs` | files and clipboard |
+| `daemon.rs` | Windows: tray icon and hotkeys. Keeps one hidden `ScreenshotTaker standby` process ready, so a capture shows at once |
+| `daemon_linux.rs` | Linux: the same without the waiting process |
+| `hotkeys.rs`, `feedback.rs` | names of hotkeys and commands, the camera sound |
+| `curtain.rs` | keeps a new window hidden until it has a picture |
+| `platform.rs` | the small differences between systems |
+| `packaging/linux` | files for the application menu and KDE |
+
+`cargo test` runs without opening windows.
+
+## License
+
+GPL-3.0-or-later, like Greenshot: parts follow its source code.

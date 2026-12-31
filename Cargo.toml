@@ -1,0 +1,71 @@
+[package]
+name = "ScreenshotTaker"
+version = "0.1.4"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Screenshot tool with annotation editor, a Rust port of the core of Greenshot"
+
+[package.metadata.generate-rpm]
+summary = "Screenshot tool with annotation editor"
+group = "Applications/Multimedia"
+assets = [
+    { source = "target/release/ScreenshotTaker", dest = "/usr/bin/ScreenshotTaker", mode = "755" },
+    { source = "packaging/linux/local.ScreenshotTaker.desktop", dest = "/usr/share/applications/local.ScreenshotTaker.desktop", mode = "644" },
+    { source = "packaging/linux/local.ScreenshotTaker.svg", dest = "/usr/share/icons/hicolor/scalable/apps/local.ScreenshotTaker.svg", mode = "644" },
+    { source = "LICENSE", dest = "/usr/share/licenses/ScreenshotTaker/LICENSE", mode = "644", doc = true },
+]
+
+# Opened while running, so the tools can't find them in the program
+[package.metadata.generate-rpm.requires]
+"libc.so.6(GLIBC_2.34)(64bit)" = "*"
+"libEGL.so.1()(64bit)" = "*"
+"libwayland-client.so.0()(64bit)" = "*"
+"libwayland-egl.so.1()(64bit)" = "*"
+"libxkbcommon.so.0()(64bit)" = "*"
+fontconfig = "*"
+hicolor-icon-theme = "*"
+
+# The name until version 0.1.4
+[package.metadata.generate-rpm.obsoletes]
+rustshot = "*"
+
+[dependencies]
+anyhow = "1"
+arboard = { version = "3.7", features = ["wayland-data-control"] }
+chrono = "0.4"
+cosmic-text = "*"
+directories = "*"
+global-hotkey = "0.11"
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "system_fonts", "glow", "x11", "wayland"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "webp", "gif", "tiff"] }
+rand = "0.10.5"
+raw-window-handle = "0.6"
+rfd = "*"
+serde = { version = "1", features = ["derive"] }
+tiny-skia = "*"
+toml = "*"
+
+[target.'cfg(windows)'.dependencies]
+xcap = "0.11"
+tray-icon = "0.29"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_System_Registry", "Win32_System_Threading"] }
+
+# No library here needs C code: the Linux version is built on Windows too, see scripts/Build Linux RPM.ps1
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.14", default-features = false, features = ["async-io", "global_shortcuts", "screenshot", "settings"] }
+futures-util = "0.3"
+ksni = { version = "0.4", default-features = false, features = ["zruntime", "blocking"] }
+wayland-client = { version = "0.31", features = ["system"] }
+wayland-protocols-plasma = { version = "0.3", features = ["client"] }
+x11rb = { version = "0.13", features = ["randr", "xfixes"] }
+zbus = "6"
+
+[dev-dependencies]
+egui_system_font_provider = "0.38"
+egui_kittest = { version = "0.38", features = ["wgpu", "snapshot"] }
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+strip = true

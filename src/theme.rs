@@ -1,0 +1,365 @@
+//! The look of all windows: colors, font, spacing, and the parts of dialogs.
+
+use eframe::egui::{
+    self, Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Frame, Id, Margin, ModalResponse, Response,
+    RichText, Shadow, Stroke, TextStyle, Ui, vec2,
+};
+use std::sync::Arc;
+
+/// All colors of the windows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Palette {
+    pub dark: bool,
+    pub panel: Color32,
+    /// Menus and dialogs, a bit apart from what is below them
+    pub raised: Color32,
+    /// Around the picture
+    pub canvas: Color32,
+    pub field: Color32,
+    pub button: Color32,
+    pub hover: Color32,
+    pub line: Color32,
+    pub soft_line: Color32,
+    pub text: Color32,
+    /// Titles
+    pub strong: Color32,
+    pub muted: Color32,
+    pub accent: Color32,
+    pub accent_hover: Color32,
+    pub on_accent: Color32,
+    pub danger: Color32,
+}
+
+const GREEN: Color32 = Color32::from_rgb(24, 138, 101);
+
+pub const DARK: Palette = Palette {
+    dark: true,
+    panel: Color32::from_rgb(32, 35, 39),
+    raised: Color32::from_rgb(41, 45, 50),
+    canvas: Color32::from_rgb(21, 23, 26),
+    field: Color32::from_rgb(24, 26, 30),
+    button: Color32::from_rgb(55, 60, 67),
+    hover: Color32::from_rgb(68, 75, 83),
+    line: Color32::from_rgb(66, 72, 80),
+    soft_line: Color32::from_rgb(52, 57, 63),
+    text: Color32::from_rgb(226, 230, 234),
+    strong: Color32::WHITE,
+    muted: Color32::from_rgb(158, 167, 176),
+    accent: GREEN,
+    accent_hover: Color32::from_rgb(31, 163, 120),
+    on_accent: Color32::WHITE,
+    danger: Color32::from_rgb(240, 128, 120),
+};
+
+#[cfg(any(test, target_os = "linux"))]
+mod desktop {
+    use super::*;
+
+    /// `t` of `b` in `a`.
+    fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
+        let m = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * t).round() as u8;
+        Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
+    }
+
+    fn brightness(c: Color32) -> f32 {
+        (c.r() as f32 * 0.299 + c.g() as f32 * 0.587 + c.b() as f32 * 0.114) / 255.0
+    }
+
+    /// A palette around the few colors which a desktop tells.
+    pub fn palette(window: Color32, field: Color32, button: Color32, text: Color32, accent: Color32) -> Palette {
+        let dark = brightness(window) < 0.5;
+        let (strong, on_accent) = (
+            if dark { Color32::WHITE } else { Color32::BLACK },
+            if brightness(accent) > 0.65 { Color32::BLACK } else { Color32::WHITE },
+        );
+        Palette {
+            dark,
+            panel: window,
+            raised: if dark { mix(window, Color32::WHITE, 0.045) } else { mix(window, Color32::WHITE, 0.6) },
+            canvas: mix(window, Color32::BLACK, if dark { 0.35 } else { 0.14 }),
+            field,
+            button: mix(button, text, 0.09),
+            hover: mix(button, text, 0.17),
+            line: mix(window, text, 0.24),
+            soft_line: mix(window, text, 0.13),
+            text,
+            strong,
+            muted: mix(text, window, 0.36),
+            accent,
+            accent_hover: mix(accent, strong, 0.14),
+            on_accent,
+            danger: if dark { DARK.danger } else { Color32::from_rgb(190, 40, 35) },
+        }
+    }
+
+    pub fn light(accent: Color32) -> Palette {
+        palette(Color32::from_rgb(243, 244, 245), Color32::WHITE, Color32::from_rgb(250, 250, 251), Color32::from_rgb(35, 38, 41), accent)
+    }
+
+    /// Settings files of KDE, the most important first.
+    pub struct Kde(pub Vec<String>);
+
+    impl Kde {
+        pub fn get(&self, group: &str, key: &str) -> Option<&str> {
+            self.0.iter().find_map(|file| {
+                let mut inside = false;
+                file.lines().map(str::trim).find_map(|line| {
+                    if line.starts_with('[') {
+                        inside = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) == Some(group);
+                        return None;
+                    }
+                    let (k, v) = line.split_once('=')?;
+                    (inside && k.trim() == key).then(|| v.trim())
+                })
+            })
+        }
+
+        fn color(&self, group: &str, key: &str) -> Option<Color32> {
+            let v: Vec<u8> = self.get(group, key)?.split(',').map_while(|n| n.trim().parse().ok()).collect();
+            (v.len() >= 3).then(|| Color32::from_rgb(v[0], v[1], v[2]))
+        }
+
+        pub fn palette(&self) -> Option<Palette> {
+            let back = |group: &str| self.color(group, "BackgroundNormal");
+            let window = back("Colors:Window")?;
+            let accent = self.color("General", "AccentColor").or_else(|| back("Colors:Selection")).unwrap_or(GREEN);
+            let text = self.color("Colors:Window", "ForegroundNormal")?;
+            Some(palette(window, back("Colors:View").unwrap_or(window), back("Colors:Button").unwrap_or(window), text, accent))
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn colors_of_kde() {
+            let user = "[General]\nAccentColor=233,61,150\nfont=Inter,10,-1\n[Colors:Window][Inactive]\nBackgroundNormal=1,1,1\n";
+            let scheme = "[Colors:Window]\nBackgroundNormal=32,35,38\nForegroundNormal=252,252,252\n\n[Colors:Selection]\nBackgroundNormal=61,174,233\n";
+            let p = Kde(vec![user.into(), scheme.into()]).palette().unwrap();
+            assert_eq!((p.dark, p.panel, p.accent), (true, Color32::from_rgb(32, 35, 38), Color32::from_rgb(233, 61, 150)));
+            assert_eq!(Kde(vec![scheme.into()]).palette().unwrap().accent, Color32::from_rgb(61, 174, 233));
+            assert_eq!(Kde(vec![user.into()]).palette(), None);
+            assert_eq!(Kde(vec![user.into()]).get("General", "font"), Some("Inter,10,-1"));
+        }
+    }
+}
+#[cfg(test)]
+pub use desktop::light;
+
+/// Ask the desktop.
+#[cfg(target_os = "linux")]
+mod system {
+    use super::{desktop::*, *};
+    use ashpd::desktop::settings::{ColorScheme, Settings};
+
+    fn kde() -> Option<Kde> {
+        let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+        if !desktop.split(':').any(|d| d == "KDE") {
+            return None;
+        }
+        let user = directories::BaseDirs::new()?.config_dir().to_path_buf();
+        let system = std::env::var("XDG_CONFIG_DIRS").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "/etc/xdg".into());
+        let dirs = [user.clone(), user.join("kdedefaults")].into_iter().chain(system.split(':').map(Into::into));
+        let mut files = Kde(dirs.filter_map(|d| std::fs::read_to_string(d.join("kdeglobals")).ok()).collect());
+        // Often there is only the name of the colors
+        let name = files.get("General", "ColorScheme").unwrap_or("BreezeLight").to_string();
+        let data = directories::BaseDirs::new()?.data_dir().to_path_buf();
+        let scheme = [data, "/usr/share".into()].iter().find_map(|d| std::fs::read_to_string(d.join(format!("color-schemes/{name}.colors"))).ok());
+        files.0.extend(scheme);
+        Some(files)
+    }
+
+    pub fn palette() -> Palette {
+        if let Some(p) = kde().and_then(|k| k.palette()) {
+            return p;
+        }
+        let (scheme, accent) = zbus::block_on(async {
+            let Ok(s) = Settings::new().await else { return (ColorScheme::NoPreference, None) };
+            (s.color_scheme().await.unwrap_or_default(), s.accent_color().await.ok())
+        });
+        // Values outside of 0 to 1 mean: no accent color
+        let part = |v: f64| (0.0..=1.0).contains(&v).then(|| (v * 255.0).round() as u8);
+        let accent = accent.and_then(|c| Some(Color32::from_rgb(part(c.red())?, part(c.green())?, part(c.blue())?))).unwrap_or(GREEN);
+        if scheme == ColorScheme::PreferDark {
+            super::desktop::palette(DARK.panel, DARK.field, DARK.panel, DARK.text, accent)
+        } else {
+            light(accent)
+        }
+    }
+
+    /// The font of the desktop.
+    pub fn font() -> Option<Vec<u8>> {
+        let name = kde().and_then(|k| k.get("General", "font").and_then(|f| f.split(',').next()).map(String::from));
+        let out = std::process::Command::new("fc-match").args(["-f", "%{file}", name.as_deref().unwrap_or("sans-serif")]).output().ok()?;
+        std::fs::read(String::from_utf8(out.stdout).ok()?).ok()
+    }
+
+    /// Change open windows together with the desktop.
+    pub fn follow(ctx: Context) {
+        use futures_util::StreamExt;
+        std::thread::spawn(move || {
+            zbus::block_on(async {
+                let Ok(s) = Settings::new().await else { return };
+                let Ok(changes) = s.receive_setting_changed().await else { return };
+                let mut changes = std::pin::pin!(changes);
+                while changes.next().await.is_some() {
+                    // Many come at once, and KDE writes its file meanwhile
+                    std::thread::sleep(std::time::Duration::from_millis(150));
+                    let p = palette();
+                    if p != colors(&ctx) {
+                        set_colors(&ctx, p);
+                        ctx.request_repaint();
+                    }
+                }
+            });
+        });
+    }
+}
+
+/// The colors in use.
+pub fn colors(ctx: &Context) -> Palette {
+    ctx.data(|d| d.get_temp(Id::unique("palette"))).unwrap_or(DARK)
+}
+
+/// The font of the system when there is one, else the one of egui.
+fn fonts() -> FontDefinitions {
+    #[cfg(target_os = "linux")]
+    let system = system::font();
+    #[cfg(not(target_os = "linux"))]
+    let system = std::fs::read(format!("{}/Fonts/segoeui.ttf", std::env::var("WINDIR").unwrap_or_default())).ok();
+    let mut fonts = FontDefinitions::default();
+    if let Some(data) = system {
+        fonts.font_data.insert("system".into(), Arc::new(FontData::from_owned(data)));
+        // First, the others stay for signs it doesn't have
+        fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "system".into());
+    }
+    fonts
+}
+
+pub fn apply(ctx: &Context) {
+    ctx.set_fonts(fonts());
+    // The real windows get this from eframe
+    #[cfg(test)]
+    ctx.add_font_provider(Arc::new(egui_system_font_provider::SystemFontProvider::new()));
+    #[cfg(target_os = "linux")]
+    {
+        set_colors(ctx, system::palette());
+        system::follow(ctx.clone());
+    }
+    #[cfg(not(target_os = "linux"))]
+    set_colors(ctx, DARK);
+}
+
+pub fn set_colors(ctx: &Context, p: Palette) {
+    ctx.data_mut(|d| d.insert_temp(Id::unique("palette"), p));
+    let theme = if p.dark { egui::Theme::Dark } else { egui::Theme::Light };
+    ctx.set_theme(theme);
+    ctx.style_mut_of(theme, |s| {
+        s.text_styles.insert(TextStyle::Body, FontId::proportional(14.0));
+        s.text_styles.insert(TextStyle::Button, FontId::proportional(14.0));
+        s.text_styles.insert(TextStyle::Heading, FontId::proportional(18.0));
+        s.text_styles.insert(TextStyle::Small, FontId::proportional(12.0));
+        s.spacing.button_padding = vec2(9.0, 4.0);
+        s.spacing.interact_size.y = 26.0;
+        s.spacing.item_spacing = vec2(8.0, 6.0);
+        s.spacing.menu_margin = Margin::same(6);
+
+        let v = &mut s.visuals;
+        v.panel_fill = p.panel;
+        v.window_fill = p.raised;
+        v.window_stroke = Stroke::new(1.0, p.line);
+        v.window_corner_radius = CornerRadius::same(10);
+        v.menu_corner_radius = CornerRadius::same(6);
+        let shadow = |a: u8| Color32::from_black_alpha(if p.dark { a } else { a / 2 });
+        v.window_shadow = Shadow { offset: [0, 12], blur: 36, spread: 0, color: shadow(150) };
+        v.popup_shadow = Shadow { offset: [0, 6], blur: 16, spread: 0, color: shadow(110) };
+        v.extreme_bg_color = p.field;
+        v.weak_text_color = Some(p.muted);
+        v.error_fg_color = p.danger;
+        v.selection.bg_fill = p.accent;
+        v.selection.stroke = Stroke::new(1.0, p.on_accent);
+        let w = &mut v.widgets;
+        w.noninteractive.bg_stroke = Stroke::new(1.0, p.soft_line);
+        w.noninteractive.fg_stroke = Stroke::new(1.0, p.text);
+        // White fields on a white card need an edge
+        let edge = if p.dark { Stroke::NONE } else { Stroke::new(1.0, p.line) };
+        for (state, fill, line) in [
+            (&mut w.inactive, p.button, edge),
+            (&mut w.hovered, p.hover, edge),
+            (&mut w.active, p.line, Stroke::new(1.0, p.accent)),
+            (&mut w.open, p.hover, Stroke::NONE),
+        ] {
+            state.weak_bg_fill = fill;
+            state.bg_fill = fill;
+            state.bg_stroke = line;
+            state.fg_stroke = Stroke::new(1.2, p.text);
+            state.corner_radius = CornerRadius::same(5);
+            // Things don't grow under the mouse
+            state.expansion = 0.0;
+        }
+        // Checkboxes and the rails of sliders are small, they need more contrast
+        (w.inactive.bg_fill, w.hovered.bg_fill) = if p.dark {
+            (Color32::from_rgb(88, 96, 105), Color32::from_rgb(104, 113, 123))
+        } else {
+            (Color32::from_rgb(200, 205, 210), Color32::from_rgb(184, 190, 196))
+        };
+        w.hovered.fg_stroke.color = p.strong;
+        w.active.fg_stroke.color = p.strong;
+    });
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Kind {
+    /// What Enter does, one per dialog
+    Main,
+    Normal,
+    /// Loses something
+    Danger,
+}
+
+/// A button of a dialog.
+pub fn button(ui: &mut Ui, label: &str, kind: Kind) -> Response {
+    let p = colors(ui.ctx());
+    ui.scope(|ui| {
+        let w = &mut ui.visuals_mut().widgets;
+        let mut text = RichText::new(label);
+        match kind {
+            Kind::Main => {
+                w.inactive.bg_stroke = Stroke::NONE;
+                w.hovered.bg_stroke = Stroke::NONE;
+                w.inactive.weak_bg_fill = p.accent;
+                w.hovered.weak_bg_fill = p.accent_hover;
+                w.active.weak_bg_fill = p.accent;
+                text = text.color(p.on_accent);
+            }
+            Kind::Danger => {
+                w.inactive.bg_stroke = Stroke::NONE;
+                w.inactive.weak_bg_fill = Color32::TRANSPARENT;
+                text = text.color(p.danger);
+            }
+            Kind::Normal => {}
+        }
+        ui.spacing_mut().button_padding = vec2(14.0, 6.0);
+        ui.add(egui::Button::new(text).min_size(vec2(if kind == Kind::Danger { 0.0 } else { 84.0 }, 32.0)))
+    })
+    .inner
+}
+
+/// A dialog over the dimmed window: title, what it's about, then the content.
+pub fn dialog<R>(ctx: &Context, id: &'static str, title: &str, text: &str, content: impl FnOnce(&mut Ui) -> R) -> ModalResponse<R> {
+    let p = colors(ctx);
+    let frame = Frame::window(&ctx.global_style()).inner_margin(Margin::same(20));
+    egui::Modal::new(Id::unique(id)).frame(frame).backdrop_color(Color32::from_black_alpha(140)).show(ctx, |ui| {
+        ui.set_width(400.0);
+        ui.label(RichText::new(title).size(19.0).color(p.strong));
+        ui.label(RichText::new(text).color(p.muted));
+        ui.add_space(10.0);
+        content(ui)
+    })
+}
+
+/// The row of buttons at the end of a dialog, from right to left.
+pub fn footer<R>(ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), 32.0), egui::Layout::right_to_left(egui::Align::Center), content).inner
+}

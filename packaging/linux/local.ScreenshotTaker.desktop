@@ -1,0 +1,35 @@
+[Desktop Entry]
+Type=Application
+Name=ScreenshotTaker
+GenericName=Screenshot Tool
+Comment=Take screenshots and draw on them
+Exec=/usr/bin/ScreenshotTaker
+Icon=local.ScreenshotTaker
+Terminal=false
+Categories=Utility;Graphics;
+Keywords=screenshot;capture;annotate;
+StartupNotify=false
+Actions=region;window;pick-window;full;last;
+# KWin gives screenshots only to programs which ask for it here
+X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
+
+[Desktop Action region]
+Name=Capture region
+Exec=/usr/bin/ScreenshotTaker region
+X-KDE-Shortcuts=Ctrl+Print
+
+[Desktop Action window]
+Name=Capture active window
+Exec=/usr/bin/ScreenshotTaker window
+
+[Desktop Action pick-window]
+Name=Capture window…
+Exec=/usr/bin/ScreenshotTaker pick-window
+
+[Desktop Action full]
+Name=Capture full screen
+Exec=/usr/bin/ScreenshotTaker full
+
+[Desktop Action last]
+Name=Capture last region
+Exec=/usr/bin/ScreenshotTaker last
