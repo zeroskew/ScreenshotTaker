@@ -30,6 +30,15 @@ Press the right mouse button while you hold the left one to type the exact size,
 Every capture also works as a command, see `ScreenshotTaker help`. Settings are in the settings window, or in
 `%APPDATA%\ScreenshotTaker\config\config.toml` (Linux: `~/.config/screenshottaker/config.toml`).
 
+### Updates
+
+ScreenshotTaker asks GitHub for a new version a minute after it starts and then twice a day. The settings can turn that off,
+"Check for updates…" in the icon's menu does it right away.
+
+- Windows: the new version is downloaded and replaces the exe when you choose "Restart to update" in the menu, or exit.
+  Open editors stay open.
+- Linux: it only tells you, install the new package like the first one.
+
 ### Linux
 
 - KDE: the hotkey is set in System Settings > Keyboard > Shortcuts. Ctrl+PrintScreen works after the installation, also when
@@ -55,11 +64,15 @@ Every capture also works as a command, see `ScreenshotTaker help`. Settings are 
 | `daemon.rs` | Windows: tray icon and hotkeys. Keeps one hidden `ScreenshotTaker standby` process ready, so a capture shows at once |
 | `daemon_linux.rs` | Linux: the same without the waiting process |
 | `hotkeys.rs`, `feedback.rs` | names of hotkeys and commands, the camera sound |
+| `update.rs`, `update_window.rs`, `http.rs` | finds, downloads and installs new versions |
 | `curtain.rs` | keeps a new window hidden until it has a picture |
 | `platform.rs` | the small differences between systems |
 | `packaging/linux` | files for the application menu and KDE |
 
 `cargo test` runs without opening windows.
+
+`scripts/Build, Commit and Publish.ps1` makes a release: it raises the version if needed, tests, builds the exe and the RPM,
+commits and pushes everything, and publishes both files on GitHub. It needs the GitHub CLI, logged in.
 
 ## License
 

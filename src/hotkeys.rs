@@ -11,6 +11,7 @@ pub const LAST: Command = &["last"];
 pub const WINDOW: Command = &["window"];
 pub const PICK_WINDOW: Command = &["pick-window"];
 pub const FULL: Command = &["full"];
+pub const UPDATE: Command = &["update"];
 
 pub fn parse_hotkeys(cfg: &Config) -> Result<Vec<(HotKey, Command)>> {
     let mut out: Vec<(HotKey, Command)> = Vec::new();
@@ -33,7 +34,7 @@ pub fn parse_hotkeys(cfg: &Config) -> Result<Vec<(HotKey, Command)>> {
 }
 
 /// An empty label is a line between the items.
-pub const MENU: [(&str, Command); 9] = [
+pub const MENU: [(&str, Command); 10] = [
     ("Capture region", REGION),
     ("Capture last region", LAST),
     ("Capture window…", PICK_WINDOW),
@@ -43,6 +44,7 @@ pub const MENU: [(&str, Command); 9] = [
     ("Open image…", &["open"]),
     ("", &[]),
     ("Settings…", &["settings"]),
+    ("Check for updates…", UPDATE),
 ];
 
 /// How the desktops write it: https://specifications.freedesktop.org/shortcuts-spec

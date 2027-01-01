@@ -41,6 +41,8 @@ pub struct Config {
     pub delay_ms: u64,
     /// Start with the desktop
     pub autostart: bool,
+    /// Look for new versions
+    pub auto_update: bool,
 }
 
 impl Default for Config {
@@ -66,6 +68,7 @@ impl Default for Config {
             notifications: true,
             delay_ms: 0,
             autostart: true,
+            auto_update: true,
         }
     }
 }

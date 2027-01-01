@@ -13,6 +13,7 @@ mod editor;
 mod effects;
 mod feedback;
 mod hotkeys;
+mod http;
 mod output;
 mod overlay;
 mod platform;
@@ -20,6 +21,8 @@ mod render;
 mod settings;
 mod theme;
 mod tiles;
+mod update;
+mod update_window;
 mod widgets;
 
 use anyhow::{Context, Result, bail};
@@ -197,6 +200,8 @@ fn run(args: &[String]) -> Result<()> {
         },
         ["open", path] => open(Path::new(path)),
         ["settings"] => settings::run(),
+        // Not in the help: only the icon can restart after it
+        ["update"] => update_window::run(),
         _ => {
             println!("{HELP}");
             Ok(())

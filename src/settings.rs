@@ -25,7 +25,7 @@ pub struct Settings {
 }
 
 const FIELD: f32 = 250.0;
-const SIZE: [f32; 2] = [700.0, 650.0];
+const SIZE: [f32; 2] = [700.0, 690.0];
 
 impl Settings {
     pub fn new(cfg: Config) -> Self {
@@ -82,8 +82,11 @@ impl Settings {
                 ui.add_sized([90.0, 28.0], egui::DragValue::new(&mut c.delay_ms).range(0..=60_000).speed(50).suffix(" ms")).labelled_by(label);
             });
         });
-        rows(ui, "Startup", |ui| {
+        rows(ui, "Startup and updates", |ui| {
             row(ui, "Start at logon", "Shows the icon next to the clock", |ui, _| drop(switch(ui, &mut c.autostart, "Start at logon")));
+            line(ui);
+            let hint = if cfg!(windows) { "Downloads new versions, a restart or exit installs them" } else { "Tells you about new versions" };
+            row(ui, "Look for updates", hint, |ui, _| drop(switch(ui, &mut c.auto_update, "Look for updates")));
         });
     }
 
@@ -240,14 +243,14 @@ mod tests {
     fn switches_change_the_settings() {
         let mut h = harness(Config { output_dir: "shots".into(), also_copy: false, ..Default::default() });
         let old = h.state().cfg.clone();
-        for name in ["Also copy to the clipboard", "Show notifications", "Play a camera sound", "Show the magnifier", "Capture the mouse pointer", "Start at logon"] {
+        for name in ["Also copy to the clipboard", "Show notifications", "Play a camera sound", "Show the magnifier", "Capture the mouse pointer", "Start at logon", "Look for updates"] {
             let b = h.get_by_role_and_label(egui::Role::Switch, name);
             b.click();
             h.run_steps(3);
         }
         shot(&mut h, "settings");
         let c = &h.state().cfg;
-        assert_eq!(*c, Config { also_copy: true, notifications: false, sound: true, show_magnifier: false, capture_mouse: true, autostart: false, ..old });
+        assert_eq!(*c, Config { also_copy: true, notifications: false, sound: true, show_magnifier: false, capture_mouse: true, autostart: false, auto_update: false, ..old });
         crate::theme::set_colors(&h.ctx.clone(), crate::theme::light(egui::Color32::from_rgb(61, 174, 233)));
         h.run_steps(3);
         shot(&mut h, "settings-light");

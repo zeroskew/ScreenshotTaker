@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "ScreenshotTaker"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anyhow",
  "arboard",
@@ -23,6 +23,7 @@ dependencies = [
  "raw-window-handle",
  "rfd",
  "serde",
+ "serde_json",
  "tiny-skia",
  "toml",
  "tray-icon",

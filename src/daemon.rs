@@ -3,8 +3,8 @@
 
 use crate::{
     config::Config,
-    hotkeys::{Command, FULL, LAST, MENU, PICK_WINDOW, REGION, WINDOW, parse_hotkeys},
-    spawn,
+    hotkeys::{Command, FULL, LAST, MENU, PICK_WINDOW, REGION, UPDATE, WINDOW, parse_hotkeys},
+    spawn, update,
 };
 use anyhow::{Context, Result, bail};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState, hotkey::HotKey};
@@ -86,6 +86,15 @@ impl Standby {
 }
 
 pub fn run() -> Result<()> {
+    // The icon, the hotkeys and the lock are free again after `icon`
+    if icon()? {
+        spawn(&[])?;
+    }
+    Ok(())
+}
+
+/// Returns true to start again, after an update.
+fn icon() -> Result<bool> {
     let Some(_lock) = crate::config::lock("running")? else { bail!("ScreenshotTaker is already running, see the icon next to the clock.") };
 
     crate::platform::autostart_or_log(Config::load().autostart);
@@ -124,6 +133,7 @@ pub fn run() -> Result<()> {
         let _ = s.send(Event::Menu(e));
         wake();
     })));
+    let found = send.clone();
     let s = send.clone();
     GlobalHotKeyEvent::set_event_handler(Some(move |e: GlobalHotKeyEvent| {
         let _ = s.send(Event::Key(e));
@@ -151,6 +161,21 @@ pub fn run() -> Result<()> {
         std::thread::spawn(move || crate::platform::error_box(&text));
     }
 
+    update::clean();
+    update::watch(move |version| {
+        let _ = found.send(Event::Update(version));
+        wake();
+    });
+    let update_item = items.iter().find(|i| i.1 == UPDATE).map(|i| i.0.clone()).context("no menu item for updates")?;
+    // A downloaded update, the menu item installs it
+    let look = || {
+        let new = update::downloaded();
+        update_item.set_text(new.as_ref().map_or("Check for updates…".into(), |(version, _)| format!("Restart to update to {version}")));
+        new
+    };
+    let mut ready = look();
+    let mut updater: Option<Child> = None;
+
     let mut settings: Option<Child> = None;
     let mut standby = Standby { child: None, next: Instant::now(), tray: tray.window_handle() as isize };
     let _ = standby.start();
@@ -163,7 +188,20 @@ pub fn run() -> Result<()> {
         }
         while let Ok(e) = events.try_recv() {
             let command = match e {
-                Event::Menu(e) if e.id == *quit.id() => return Ok(()),
+                Event::Menu(e) if e.id == *quit.id() => {
+                    if let Some((_, file)) = &ready
+                        && let Err(e) = update::install(file)
+                    {
+                        eprintln!("ScreenshotTaker: {e:#}");
+                    }
+                    return Ok(false);
+                }
+                Event::Update(version) => {
+                    ready = look();
+                    let text = format!("Version {version} is downloaded. To install it, choose \"Restart to update\" in the menu of this icon.");
+                    crate::platform::balloon(standby.tray, &text);
+                    None
+                }
                 Event::Menu(e) => items.iter().find(|(i, _)| *i.id() == e.id).map(|i| i.1),
                 Event::Key(e) if e.state == HotKeyState::Pressed => hotkeys.active.iter().find(|(k, _)| k.id() == e.id).map(|k| k.1),
                 Event::Tray(TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. }) => Some(REGION),
@@ -171,7 +209,14 @@ pub fn run() -> Result<()> {
             };
             let Some(command) = command else { continue };
             let is_settings = command == ["settings"];
-            if is_settings && settings.is_some() {
+            if is_settings && settings.is_some() || command == UPDATE && updater.is_some() {
+                continue;
+            }
+            if command == UPDATE && let Some((_, file)) = &ready {
+                match update::install(file) {
+                    Ok(()) => return Ok(true),
+                    Err(e) => crate::platform::error_box(&format!("{e:#}")),
+                }
                 continue;
             }
             // The hotkey or click lets this process take the keyboard focus, pass that on to the new window
@@ -182,6 +227,8 @@ pub fn run() -> Result<()> {
                 spawn(command).map(|c| {
                     if is_settings {
                         settings = Some(c);
+                    } else if command == UPDATE {
+                        updater = Some(c);
                     }
                 })
             };
@@ -190,7 +237,7 @@ pub fn run() -> Result<()> {
             }
         }
         // Use changed hotkeys as soon as the settings window is closed
-        let busy = settings.is_some() || standby.child.is_none();
+        let busy = settings.is_some() || updater.is_some() || standby.child.is_none();
         if busy && timer == 0 {
             timer = unsafe { SetTimer(std::ptr::null_mut(), 0, 500, None) };
         }
@@ -198,18 +245,27 @@ pub fn run() -> Result<()> {
             settings = None;
             tell(hotkeys.load(&Config::load()));
         }
+        if let Some(end) = updater.as_mut().and_then(|c| c.try_wait().transpose()) {
+            updater = None;
+            if end.is_ok_and(|s| s.code() == Some(update::RESTART)) {
+                return Ok(true);
+            }
+            ready = look();
+        }
         if standby.child.is_none() && Instant::now() >= standby.next && standby.start().is_err() {
             standby.next = Instant::now() + Duration::from_secs(10);
         }
-        if timer != 0 && settings.is_none() && standby.child.is_some() {
+        if timer != 0 && settings.is_none() && updater.is_none() && standby.child.is_some() {
             unsafe { KillTimer(std::ptr::null_mut(), timer) };
             timer = 0;
         }
     }
-    Ok(())
+    Ok(false)
 }
 
 enum Event {
+    /// A new version is downloaded
+    Update(String),
     Menu(MenuEvent),
     Key(GlobalHotKeyEvent),
     Tray(TrayIconEvent),

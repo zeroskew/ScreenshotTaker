@@ -120,6 +120,8 @@ pub fn run() -> Result<()> {
     let (send, events) = channel();
     let _tray = Tray(send.clone()).assume_sni_available(true).spawn().context("can't add the icon to the tray")?;
 
+    crate::update::watch(|version| crate::platform::notify(&format!("Version {version} is available, see Check for updates in the menu of the icon.")));
+
     let mut x11 = None;
     match hotkeys_by() {
         // They are in the .desktop file and work without this process
