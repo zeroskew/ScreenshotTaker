@@ -134,7 +134,7 @@ impl Settings {
             use crate::platform::{HotkeysBy, hotkeys_by};
             if hotkeys_by() != HotkeysBy::ScreenshotTaker {
                 rows(ui, "Hotkeys", |ui| {
-                    row(ui, "Managed by the desktop", "Look for ScreenshotTaker in its keyboard shortcuts", |ui, _| {
+                    row(ui, "Managed by the desktop", "Look for Screenshot Taker in its keyboard shortcuts", |ui, _| {
                         if hotkeys_by() == HotkeysBy::Kde && ui.button("Open…").clicked() {
                             let _ = std::process::Command::new("systemsettings").arg("kcm_keys").spawn();
                         }
@@ -171,7 +171,7 @@ impl Settings {
                 }
             }
             ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-                ui.label(RichText::new(concat!("ScreenshotTaker ", env!("CARGO_PKG_VERSION"))).size(12.0).color(colors(ui.ctx()).muted));
+                ui.label(RichText::new(concat!("Screenshot Taker ", env!("CARGO_PKG_VERSION"))).size(12.0).color(colors(ui.ctx()).muted));
             });
         });
         egui::Panel::bottom("buttons").frame(panel(ui, 20, 12)).show(ui, |ui| {
@@ -218,7 +218,7 @@ impl eframe::App for Settings {
 
 pub fn run() -> anyhow::Result<()> {
     let viewport = egui::ViewportBuilder::default()
-        .with_title("ScreenshotTaker settings")
+        .with_title("Screenshot Taker settings")
         .with_app_id(crate::platform::APP_ID)
         .with_inner_size(SIZE)
         .with_icon(crate::icon(64));

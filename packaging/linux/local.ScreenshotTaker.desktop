@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=ScreenshotTaker
+Name=Screenshot Taker
 GenericName=Screenshot Tool
 Comment=Take screenshots and draw on them
 Exec=/usr/bin/ScreenshotTaker

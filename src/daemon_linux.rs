@@ -26,7 +26,7 @@ impl ksni::Tray for Tray {
     }
 
     fn title(&self) -> String {
-        "ScreenshotTaker".into()
+        "Screenshot Taker".into()
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
@@ -113,7 +113,7 @@ impl X11Keys {
 }
 
 pub fn run() -> Result<()> {
-    let Some(_lock) = crate::config::lock("running")? else { bail!("ScreenshotTaker is already running, see its icon in the tray.") };
+    let Some(_lock) = crate::config::lock("running")? else { bail!("Screenshot Taker is already running, see its icon in the tray.") };
     let warn = |e: anyhow::Error| {
         eprintln!("ScreenshotTaker: {e:#}");
         std::thread::spawn(move || crate::platform::error_box(&format!("The hotkeys don't work.\n{e:#}")));

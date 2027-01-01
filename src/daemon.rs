@@ -60,7 +60,7 @@ struct Standby {
 impl Standby {
     fn start(&mut self) -> Result<()> {
         let exe = std::env::current_exe()?;
-        self.child = Some(std::process::Command::new(exe).arg("standby").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().context("can't start ScreenshotTaker")?);
+        self.child = Some(std::process::Command::new(exe).arg("standby").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().context("can't start Screenshot Taker")?);
         Ok(())
     }
 
@@ -70,7 +70,7 @@ impl Standby {
             self.start()?;
         }
         self.next = Instant::now() + Duration::from_millis(1500);
-        let mut child = self.child.take().context("can't start ScreenshotTaker")?;
+        let mut child = self.child.take().context("can't start Screenshot Taker")?;
         if let Some(out) = child.stdout.take() {
             let tray = self.tray;
             std::thread::spawn(move || {
@@ -80,7 +80,7 @@ impl Standby {
             });
         }
         // Not ready yet is fine too, it reads the command later
-        let mut pipe = child.stdin.take().context("can't start ScreenshotTaker")?;
+        let mut pipe = child.stdin.take().context("can't start Screenshot Taker")?;
         writeln!(pipe, "{command}").context("can't start the capture")
     }
 }
@@ -95,7 +95,7 @@ pub fn run() -> Result<()> {
 
 /// Returns true to start again, after an update.
 fn icon() -> Result<bool> {
-    let Some(_lock) = crate::config::lock("running")? else { bail!("ScreenshotTaker is already running, see the icon next to the clock.") };
+    let Some(_lock) = crate::config::lock("running")? else { bail!("Screenshot Taker is already running, see the icon next to the clock.") };
 
     crate::platform::autostart_or_log(Config::load().autostart);
 
@@ -146,7 +146,7 @@ fn icon() -> Result<bool> {
 
     let mut hotkeys = Hotkeys { manager: GlobalHotKeyManager::new()?, active: Vec::new() };
     let tell = |problems: Vec<String>| {
-        let text = if problems.is_empty() { "ScreenshotTaker".to_string() } else { format!("ScreenshotTaker: {}", problems.join(", ")) };
+        let text = if problems.is_empty() { "Screenshot Taker".to_string() } else { format!("Screenshot Taker: {}", problems.join(", ")) };
         // Windows cuts the text off at 127 characters
         let _ = tray.set_tooltip(Some(text.chars().take(127).collect::<String>()));
         problems

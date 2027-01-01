@@ -585,7 +585,7 @@ impl eframe::App for App {
 /// `place` is on the monitor to cover. `wait` runs on its own thread as soon as the window is ready, and returns what to show. The window is hidden until then.
 pub fn run(place: Pos2, wait: impl FnOnce() -> anyhow::Result<Option<Job>> + Send + 'static) -> anyhow::Result<Option<Done>> {
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("ScreenshotTaker capture")
+        .with_title("Screenshot Taker capture")
         .with_app_id(crate::platform::APP_ID)
         .with_decorations(false)
         .with_resizable(false)

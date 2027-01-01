@@ -66,7 +66,7 @@ if (git status --porcelain) {
     git diff --cached --stat
     # The model picked for this script in AI Terminal > Options > Scripts, else Claude Haiku
     $model = if ($env:AI_TERMINAL_MODEL -and $env:AI_TERMINAL_CLI -in $null, '', 'claude') { $env:AI_TERMINAL_MODEL } else { 'haiku' }
-    $system = "You describe the changes of a new version of ScreenshotTaker, a screenshot tool, for its users and the git history. Output only a few short bullet points starting with '- '. No headline, no code fences, no preamble. Don't mention the version number."
+    $system = "You describe the changes of a new version of Screenshot Taker, a screenshot tool, for its users and the git history. Output only a few short bullet points starting with '- '. No headline, no code fences, no preamble. Don't mention the version number."
     $diff = (git diff --cached -- . ':!Cargo.lock' | Select-Object -First 1500) -join "`n"
     Write-Host "Writing the message ($model)..." -ForegroundColor DarkGray
     $changes = $null
@@ -75,7 +75,7 @@ if (git status --porcelain) {
         if ($LASTEXITCODE -ne 0) { $changes = $null }
     }
     if (-not $changes) { Write-Host "No message from claude, using a plain one." -ForegroundColor Yellow }
-    $message = (@("ScreenshotTaker $version", '') + $changes) -join "`n"
+    $message = (@("Screenshot Taker $version", '') + $changes) -join "`n"
     Write-Host $message -ForegroundColor Cyan
     $message | git commit --quiet -F -
     if ($LASTEXITCODE -ne 0) { Stop-Publish "Could not commit." }
@@ -97,11 +97,11 @@ $($log.Trim())
 - **Windows:** ``ScreenshotTaker.exe``. No installation, just start it. It isn't signed, so Windows may show a warning the first time.
 - **Fedora and other Linux with RPM (x86_64, glibc 2.34 or newer):** ``sudo dnf install ./ScreenshotTaker-$version-1.x86_64.rpm``. The package isn't signed.
 
-Since version 0.1.5 ScreenshotTaker looks for updates itself.
+Since version 0.1.5 Screenshot Taker looks for updates itself.
 "@
 $file = Join-Path $env:TEMP "ScreenshotTaker-notes-$PID.md"
 [IO.File]::WriteAllText($file, $notes.Trim(), $utf8)
-gh release create "v$version" $exe $rpm --target "$(git rev-parse HEAD)" --title "ScreenshotTaker $version" --notes-file $file
+gh release create "v$version" $exe $rpm --target "$(git rev-parse HEAD)" --title "Screenshot Taker $version" --notes-file $file
 $code = $LASTEXITCODE
 Remove-Item $file -ErrorAction SilentlyContinue
 if ($code -ne 0) { Stop-Publish "Could not publish. The changes are pushed, run this script again." }

@@ -258,7 +258,7 @@ mod package {
     /// Become the new version. The same process, or systemd would end it together with the open editors.
     pub fn restart() -> anyhow::Error {
         match crate::exe() {
-            Ok(exe) => anyhow::Error::from(Command::new(exe).exec()).context("can't restart ScreenshotTaker"),
+            Ok(exe) => anyhow::Error::from(Command::new(exe).exec()).context("can't restart Screenshot Taker"),
             Err(e) => e,
         }
     }

@@ -126,16 +126,16 @@ impl UpdateWindow {
             let (title, text) = match &status {
                 Status::Checking => ("Looking for updates…".into(), format!("This is version {VERSION}.")),
                 Status::Downloading(done, size) => ("Downloading the update…".into(), format!("{:.1} of {:.1} MB", mb(*done), mb(*size))),
-                Status::UpToDate => ("ScreenshotTaker is up to date".into(), format!("Version {VERSION} is the newest.")),
+                Status::UpToDate => ("Screenshot Taker is up to date".into(), format!("Version {VERSION} is the newest.")),
                 Status::Found(v) if cfg!(windows) => (
                     format!("Version {v} is ready"),
-                    format!("This is version {VERSION}. The update is installed when you restart or exit ScreenshotTaker. Open editors stay open."),
+                    format!("This is version {VERSION}. The update is installed when you restart or exit Screenshot Taker. Open editors stay open."),
                 ),
                 Status::Found(v) if can_install => (
                     format!("Version {v} is ready"),
                     format!("This is version {VERSION}. Your password is needed to install the update. Open editors stay open."),
                 ),
-                Status::Installing => ("Installing the update…".into(), "Enter your password when the desktop asks for it. ScreenshotTaker restarts afterwards.".into()),
+                Status::Installing => ("Installing the update…".into(), "Enter your password when the desktop asks for it. Screenshot Taker restarts afterwards.".into()),
                 Status::Found(v) => (format!("Version {v} is available"), format!("This is version {VERSION}. Download the new package and install it.")),
                 Status::Failed(e) => ("The update didn't work".into(), e.clone()),
             };
@@ -159,7 +159,7 @@ pub fn run() -> anyhow::Result<()> {
     // One is enough
     let Some(_lock) = crate::config::lock("update")? else { return Ok(()) };
     let viewport = egui::ViewportBuilder::default()
-        .with_title("ScreenshotTaker updates")
+        .with_title("Screenshot Taker updates")
         .with_app_id(crate::platform::APP_ID)
         .with_inner_size(SIZE)
         .with_resizable(false)

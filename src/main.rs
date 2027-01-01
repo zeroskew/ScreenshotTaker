@@ -58,7 +58,7 @@ pub fn exe() -> Result<PathBuf> {
 
 /// Start another ScreenshotTaker process.
 pub fn spawn(args: &[&str]) -> Result<process::Child> {
-    process::Command::new(exe()?).args(args).spawn().context("can't start ScreenshotTaker")
+    process::Command::new(exe()?).args(args).spawn().context("can't start Screenshot Taker")
 }
 
 /// Take the picture. None when another capture is going on.

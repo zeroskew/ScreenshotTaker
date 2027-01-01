@@ -1,4 +1,4 @@
-# ScreenshotTaker
+# Screenshot Taker
 
 A screenshot tool with an annotation editor, in Rust. It is a port of the core of
 [Greenshot](https://github.com/greenshot/greenshot) without the uploads and Office plugins. It runs on
@@ -11,11 +11,11 @@ this project uses its own.
 
 Windows: `cargo build --release`, then start `target/release/ScreenshotTaker.exe`. `scripts/Build and Run.ps1` does both.
 
-Linux: `sudo dnf install ./ScreenshotTaker-*.x86_64.rpm`, then start ScreenshotTaker from the application menu.
+Linux: `sudo dnf install ./ScreenshotTaker-*.x86_64.rpm`, then start Screenshot Taker from the application menu.
 `scripts/Build Linux RPM.ps1` builds this package on Windows and puts it in `dist`.
 `scripts/Build and Deploy to Fedora VM.ps1` also installs and starts it in a VMware machine, set at the top of the script.
 
-An icon appears next to the clock. From then on ScreenshotTaker starts at logon, the settings can turn that off.
+An icon appears next to the clock. From then on Screenshot Taker starts at logon, the settings can turn that off.
 
 A capture opens in the editor and is copied to the clipboard. The settings can change both, for example to a menu that asks
 each time.
@@ -32,7 +32,7 @@ Every capture also works as a command, see `ScreenshotTaker help`. Settings are 
 
 ### Updates
 
-ScreenshotTaker asks GitHub for a new version a minute after it starts and then twice a day. The settings can turn that off,
+Screenshot Taker asks GitHub for a new version a minute after it starts and then twice a day. The settings can turn that off,
 "Check for updates…" in the icon's menu does it right away.
 
 - Windows: the new version is downloaded and replaces the exe when you choose "Restart to update" in the menu, or exit.
@@ -43,10 +43,10 @@ ScreenshotTaker asks GitHub for a new version a minute after it starts and then 
 ### Linux
 
 - KDE: the hotkey is set in System Settings > Keyboard > Shortcuts. Ctrl+PrintScreen works after the installation, also when
-  ScreenshotTaker isn't running.
+  Screenshot Taker isn't running.
 - Other desktops with Wayland ask once for permission to take pictures, and for the hotkeys. This needs their "portal" to
   support it.
-- X11: ScreenshotTaker listens to the hotkeys itself, like on Windows.
+- X11: Screenshot Taker listens to the hotkeys itself, like on Windows.
 - It captures the monitor with the mouse. Wayland doesn't tell programs where windows are, so capturing a window is done by
   KDE and isn't possible on other desktops with Wayland.
 - The colors and the font follow the desktop.

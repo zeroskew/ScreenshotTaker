@@ -173,7 +173,7 @@ mod imp {
         unsafe {
             let mut data = NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: tray as _, uFlags: NIF_INFO, ..std::mem::zeroed() };
             data.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND;
-            for (to, c) in data.szInfoTitle.iter_mut().zip("ScreenshotTaker".encode_utf16()) {
+            for (to, c) in data.szInfoTitle.iter_mut().zip("Screenshot Taker".encode_utf16()) {
                 *to = c;
             }
             // The end stays 0
@@ -192,7 +192,7 @@ mod imp {
 
     pub fn error_box(text: &str) {
         let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
-        unsafe { MessageBoxW(std::ptr::null_mut(), wide(text).as_ptr(), wide("ScreenshotTaker").as_ptr(), MB_OK | MB_ICONERROR) };
+        unsafe { MessageBoxW(std::ptr::null_mut(), wide(text).as_ptr(), wide("Screenshot Taker").as_ptr(), MB_OK | MB_ICONERROR) };
     }
 
     pub fn no_animation(_: &eframe::CreationContext<'_>) {}
@@ -380,7 +380,7 @@ mod imp {
             let path = "/org/freedesktop/Notifications";
             let none: Vec<&str> = Vec::new();
             let hints: HashMap<&str, Variant> = [("desktop-entry", Variant::from(APP_ID))].into();
-            let args = ("ScreenshotTaker", 0u32, ICON, "ScreenshotTaker", text.as_str(), none, hints, -1i32);
+            let args = ("Screenshot Taker", 0u32, ICON, "Screenshot Taker", text.as_str(), none, hints, -1i32);
             bus.call_method(Some("org.freedesktop.Notifications"), path, Some("org.freedesktop.Notifications"), "Notify", &args).await
         });
         if let Err(e) = r {
@@ -389,7 +389,7 @@ mod imp {
     }
 
     pub fn error_box(text: &str) {
-        let title = "ScreenshotTaker";
+        let title = "Screenshot Taker";
         let programs: [(&str, &[&str]); 3] = [
             ("kdialog", &["--title", title, "--error", text]),
             ("zenity", &["--error", "--no-markup", "--title", title, "--text", text]),
@@ -433,7 +433,7 @@ mod imp {
         }
         // With TryExec nothing happens when ScreenshotTaker was uninstalled
         let text = format!(
-            "[Desktop Entry]\nType=Application\nName=ScreenshotTaker\nComment=Screenshot tool\nTryExec={}\nExec=\"{quoted}\"\nIcon={ICON}\nTerminal=false\n",
+            "[Desktop Entry]\nType=Application\nName=Screenshot Taker\nComment=Screenshot tool\nTryExec={}\nExec=\"{quoted}\"\nIcon={ICON}\nTerminal=false\n",
             exe.replace('\\', "\\\\")
         );
         if old != text {
