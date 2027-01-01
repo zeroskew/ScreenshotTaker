@@ -79,8 +79,10 @@ mod imp {
     /// Put the window over the area, still out of sight.
     pub fn cover(w: Window, b: IRect) {
         // A window of exactly the size of the screen can make the graphics driver switch to fullscreen mode, which blinks.
-        // One more line, below the screen, avoids that
-        unsafe { SetWindowPos(w.0 as _, HWND_TOPMOST, b.l, b.t, b.w(), b.h() + 1, SWP_SHOWWINDOW | SWP_NOACTIVATE) };
+        // One more line, below the screen, avoids that.
+        // The first line of a window with a shadow but no title bar isn't part of its content: it would drag the window and move the
+        // picture down. So it goes above the screen
+        unsafe { SetWindowPos(w.0 as _, HWND_TOPMOST, b.l, b.t - 1, b.w(), b.h() + 2, SWP_SHOWWINDOW | SWP_NOACTIVATE) };
     }
 
     pub fn uncloak(w: Window) {
