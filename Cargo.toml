@@ -1,6 +1,6 @@
 [package]
 name = "ScreenshotTaker"
-version = "0.1.7"
+version = "0.1.8"
 edition = "2024"
 license = "GPL-3.0-or-later"
 description = "Screenshot tool with annotation editor, a Rust port of the core of Greenshot"
@@ -11,7 +11,7 @@ group = "Applications/Multimedia"
 assets = [
     { source = "target/release/ScreenshotTaker", dest = "/usr/bin/ScreenshotTaker", mode = "755" },
     { source = "packaging/linux/local.ScreenshotTaker.desktop", dest = "/usr/share/applications/local.ScreenshotTaker.desktop", mode = "644" },
-    { source = "packaging/linux/local.ScreenshotTaker.svg", dest = "/usr/share/icons/hicolor/scalable/apps/local.ScreenshotTaker.svg", mode = "644" },
+    { source = "packaging/linux/local.ScreenshotTaker.camera.svg", dest = "/usr/share/icons/hicolor/scalable/apps/local.ScreenshotTaker.camera.svg", mode = "644" },
     { source = "LICENSE", dest = "/usr/share/licenses/ScreenshotTaker/LICENSE", mode = "644", doc = true },
 ]
 

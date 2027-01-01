@@ -380,7 +380,7 @@ mod imp {
             let path = "/org/freedesktop/Notifications";
             let none: Vec<&str> = Vec::new();
             let hints: HashMap<&str, Variant> = [("desktop-entry", Variant::from(APP_ID))].into();
-            let args = ("ScreenshotTaker", 0u32, APP_ID, "ScreenshotTaker", text.as_str(), none, hints, -1i32);
+            let args = ("ScreenshotTaker", 0u32, ICON, "ScreenshotTaker", text.as_str(), none, hints, -1i32);
             bus.call_method(Some("org.freedesktop.Notifications"), path, Some("org.freedesktop.Notifications"), "Notify", &args).await
         });
         if let Err(e) = r {
@@ -433,7 +433,7 @@ mod imp {
         }
         // With TryExec nothing happens when ScreenshotTaker was uninstalled
         let text = format!(
-            "[Desktop Entry]\nType=Application\nName=ScreenshotTaker\nComment=Screenshot tool\nTryExec={}\nExec=\"{quoted}\"\nIcon={APP_ID}\nTerminal=false\n",
+            "[Desktop Entry]\nType=Application\nName=ScreenshotTaker\nComment=Screenshot tool\nTryExec={}\nExec=\"{quoted}\"\nIcon={ICON}\nTerminal=false\n",
             exe.replace('\\', "\\\\")
         );
         if old != text {
@@ -489,3 +489,8 @@ pub fn autostart_or_log(on: bool) {
 
 /// The name of the .desktop file on Linux, which gives the windows their icon.
 pub const APP_ID: &str = "local.ScreenshotTaker";
+
+/// The name of the icon file on Linux, also in the .desktop file and Cargo.toml. KDE keeps showing the old picture from its
+/// cache when only the file changes, so a new drawing needs a new name.
+#[cfg(not(windows))]
+pub const ICON: &str = "local.ScreenshotTaker.camera";

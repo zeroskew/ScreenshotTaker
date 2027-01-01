@@ -13,6 +13,7 @@ enum Page {
     Capture,
     Files,
     Hotkeys,
+    About,
 }
 
 pub struct Settings {
@@ -164,7 +165,7 @@ impl Settings {
     pub fn ui(&mut self, ui: &mut Ui) {
         let panel = |ui: &Ui, x, y| egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::symmetric(x, y));
         egui::Panel::left("pages").resizable(false).exact_size(168.0).frame(panel(ui, 10, 14)).show(ui, |ui| {
-            for (page, icon, name) in [(Page::Capture, Icon::Camera, "Capture"), (Page::Files, Icon::Folder, "Files"), (Page::Hotkeys, Icon::Keyboard, "Hotkeys")] {
+            for (page, icon, name) in [(Page::Capture, Icon::Camera, "Capture"), (Page::Files, Icon::Folder, "Files"), (Page::Hotkeys, Icon::Keyboard, "Hotkeys"), (Page::About, Icon::Info, "About")] {
                 if page_button(ui, icon, name, self.page == page).clicked() {
                     self.page = page;
                 }
@@ -195,9 +196,14 @@ impl Settings {
                 Page::Capture => self.capture(ui),
                 Page::Files => self.files(ui),
                 Page::Hotkeys => self.hotkeys(ui),
+                Page::About => about(ui),
             });
         });
     }
+}
+
+fn about(ui: &mut Ui) {
+    rows(ui, "About", |ui| row(ui, "Screenshot Taker is brought to you by Dima Polyakov", "", |_, _| ()));
 }
 
 fn field(text: &mut String, width: f32) -> egui::TextEdit<'_> {
@@ -257,6 +263,10 @@ mod tests {
         h.get_by_label("Files").click();
         h.run_steps(3);
         shot(&mut h, "settings-files");
+        h.get_by_label("About").click();
+        h.run_steps(3);
+        h.get_by_label("Screenshot Taker is brought to you by Dima Polyakov");
+        shot(&mut h, "settings-about");
     }
 
     #[test]

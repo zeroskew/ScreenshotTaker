@@ -18,6 +18,7 @@ pub enum Icon {
     Camera,
     Folder,
     Keyboard,
+    Info,
     Plus,
     Minus,
     Fit,
@@ -46,6 +47,11 @@ pub fn icon(p: &Painter, r: Rect, icon: Icon, color: Color32) {
         open(&points.iter().map(|q| (if flip { 16.0 - q.0 } else { q.0 }, q.1)).collect::<Vec<_>>());
     };
     match icon {
+        Icon::Info => {
+            p.circle_stroke(at(8.0, 8.0), r.width() / 16.0 * 6.5, line);
+            p.circle_filled(at(8.0, 5.0), r.width() / 16.0, color);
+            open(&[(8.0, 7.3), (8.0, 11.5)]);
+        }
         Icon::Save | Icon::SaveAs => {
             closed(&[(1.5, 1.5), (11.5, 1.5), (14.5, 4.5), (14.5, 14.5), (1.5, 14.5)]);
             open(&[(4.5, 1.5), (4.5, 5.5), (10.5, 5.5), (10.5, 1.5)]);

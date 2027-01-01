@@ -1,5 +1,5 @@
 //! The icon of the program: a camera between two corners of a selection.
-//! `packaging/linux/local.ScreenshotTaker.svg` is the same drawing, change both. Then write the icon of the exe again:
+//! `packaging/linux/local.ScreenshotTaker.camera.svg` is the same drawing, change both. Then write the icon of the exe again:
 //! `cargo test write_ico -- --ignored`
 
 use eframe::egui::IconData;
