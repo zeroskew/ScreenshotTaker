@@ -53,19 +53,36 @@ pub fn get(url: &str, progress: &mut dyn FnMut(u64)) -> Result<Vec<u8>> {
 }
 
 #[cfg(not(windows))]
-pub fn get(url: &str, _: &mut dyn FnMut(u64)) -> Result<Vec<u8>> {
+pub fn get(url: &str, progress: &mut dyn FnMut(u64)) -> Result<Vec<u8>> {
     use anyhow::Context;
-    // The status goes to the end of the output
-    let mut out = std::process::Command::new("curl")
-        .args(["-sSL", "--proto", "=https", "--connect-timeout", "15", "--max-time", "60", "-A", "ScreenshotTaker", "-w", "%{http_code}", "--", url])
-        .output()
+    use std::{io::Read, process::{Command, Stdio}};
+    // It gives up when nothing comes for 30 seconds. The status goes to the end of the output
+    let mut curl = Command::new("curl")
+        .args(["-sSL", "--proto", "=https", "--connect-timeout", "15", "--speed-limit", "1", "--speed-time", "30"])
+        .args(["-A", "ScreenshotTaker", "-w", "%{http_code}", "--", url])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .context("can't start curl")?;
-    if !out.status.success() {
-        bail!("{}", String::from_utf8_lossy(&out.stderr).trim());
+    let mut from = curl.stdout.take().context("no output of curl")?;
+    let mut out = Vec::new();
+    let mut part = vec![0u8; 64 * 1024];
+    loop {
+        let read = from.read(&mut part)?;
+        if read == 0 {
+            break;
+        }
+        out.extend_from_slice(&part[..read]);
+        progress(out.len() as u64);
     }
-    let status = out.stdout.split_off(out.stdout.len().saturating_sub(3));
+    let end = curl.wait_with_output()?;
+    if !end.status.success() {
+        bail!("{}", String::from_utf8_lossy(&end.stderr).trim());
+    }
+    let status = out.split_off(out.len().saturating_sub(3));
     check_status(String::from_utf8_lossy(&status).parse()?)?;
-    Ok(out.stdout)
+    Ok(out)
 }
 
 fn check_status(status: u32) -> Result<()> {

@@ -13,15 +13,17 @@ enum Status {
     /// Bytes so far and the size
     Downloading(u64, u64),
     UpToDate,
-    /// The new version. On Windows it is downloaded
+    /// The new version. It is downloaded when it can be installed
     Found(String),
+    /// Linux: the desktop asks for the password, then dnf works
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Installing,
     Failed(String),
 }
 
 struct UpdateWindow {
     status: Arc<Mutex<Status>>,
     /// The update is installed, the icon should restart
-    #[cfg_attr(not(windows), allow(dead_code))]
     installed: Arc<Mutex<bool>>,
 }
 
@@ -62,6 +64,24 @@ impl UpdateWindow {
 
     #[cfg(not(windows))]
     fn act(&self, ctx: &egui::Context) {
+        if crate::update::can_install() {
+            let Some((_, file)) = crate::update::downloaded() else { return self.check(ctx) };
+            *self.status.lock().unwrap() = Status::Installing;
+            let (status, installed, ctx) = (self.status.clone(), self.installed.clone(), ctx.clone());
+            std::thread::spawn(move || {
+                let result = crate::update::install(&file);
+                *installed.lock().unwrap() = result.is_ok();
+                match result {
+                    Ok(()) => {
+                        *status.lock().unwrap() = Status::UpToDate;
+                        ctx.send_viewport_cmd(ViewportCommand::Close);
+                    }
+                    Err(e) => *status.lock().unwrap() = Status::Failed(format!("{e:#}")),
+                }
+                ctx.request_repaint();
+            });
+            return;
+        }
         match std::process::Command::new("xdg-open").arg(crate::update::PAGE).spawn() {
             Ok(_) => ctx.send_viewport_cmd(ViewportCommand::Close),
             Err(e) => *self.status.lock().unwrap() = Status::Failed(format!("can't open {}: {e}", crate::update::PAGE)),
@@ -72,12 +92,18 @@ impl UpdateWindow {
         let status = self.status.lock().unwrap().clone();
         let c = colors(ui.ctx());
         let ctx = ui.ctx().clone();
+        let can_install = crate::update::can_install();
+        let main = match can_install {
+            true if cfg!(windows) => "Restart now",
+            true => "Install and restart",
+            false => "Open download page",
+        };
         let frame = |ui: &Ui| egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::same(20));
         egui::Panel::bottom("buttons").show_separator_line(false).frame(frame(ui)).show(ui, |ui| {
             footer(ui, |ui| {
                 let close = match &status {
                     Status::Found(_) => {
-                        if button(ui, if cfg!(windows) { "Restart now" } else { "Open download page" }, Kind::Main).clicked() {
+                        if button(ui, main, Kind::Main).clicked() {
                             self.act(&ctx);
                         }
                         "Later"
@@ -105,6 +131,11 @@ impl UpdateWindow {
                     format!("Version {v} is ready"),
                     format!("This is version {VERSION}. The update is installed when you restart or exit ScreenshotTaker. Open editors stay open."),
                 ),
+                Status::Found(v) if can_install => (
+                    format!("Version {v} is ready"),
+                    format!("This is version {VERSION}. Your password is needed to install the update. Open editors stay open."),
+                ),
+                Status::Installing => ("Installing the update…".into(), "Enter your password when the desktop asks for it. ScreenshotTaker restarts afterwards.".into()),
                 Status::Found(v) => (format!("Version {v} is available"), format!("This is version {VERSION}. Download the new package and install it.")),
                 Status::Failed(e) => ("The update didn't work".into(), e.clone()),
             };
@@ -136,14 +167,18 @@ pub fn run() -> anyhow::Result<()> {
         .with_icon(crate::icon(64));
     let options = eframe::NativeOptions { viewport, centered: true, ..Default::default() };
     let installed = Arc::new(Mutex::new(false));
-    let window = UpdateWindow { status: Arc::new(Mutex::new(Status::Checking)), installed: installed.clone() };
+    let status = Arc::new(Mutex::new(Status::Checking));
+    let window = UpdateWindow { status: status.clone(), installed: installed.clone() };
     eframe::run_native("ScreenshotTaker", options, Box::new(|cc| {
         crate::theme::apply(&cc.egui_ctx);
         window.check(&cc.egui_ctx);
         Ok(Box::new(crate::curtain::Curtain::new(cc, window)))
     }))
         .map_err(|e| anyhow::anyhow!("can't open the update window: {e}"))?;
-    #[cfg(windows)]
+    // Closed during the installation: dnf must not lose its output, and the icon should still restart after it
+    while matches!(*status.lock().unwrap(), Status::Installing) {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
     if *installed.lock().unwrap() {
         std::process::exit(crate::update::RESTART);
     }
@@ -162,6 +197,7 @@ mod tests {
             ("downloading", Status::Downloading(5_000_000, 14_000_000), "Close"),
             ("current", Status::UpToDate, "Close"),
             ("found", Status::Found("0.2.0".into()), "Later"),
+            ("installing", Status::Installing, "Close"),
             ("failed", Status::Failed("can't install the update: Access is denied. (os error 5)".into()), "Try again"),
         ] {
             let window = UpdateWindow { status: Arc::new(Mutex::new(status)), installed: Default::default() };

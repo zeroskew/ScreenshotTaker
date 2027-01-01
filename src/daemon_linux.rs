@@ -13,6 +13,8 @@ enum Event {
     Run(Command),
     /// The settings window was closed
     Settings,
+    /// The update window installed a new version
+    Restart,
     Quit,
 }
 
@@ -120,7 +122,11 @@ pub fn run() -> Result<()> {
     let (send, events) = channel();
     let _tray = Tray(send.clone()).assume_sni_available(true).spawn().context("can't add the icon to the tray")?;
 
-    crate::update::watch(|version| crate::platform::notify(&format!("Version {version} is available, see Check for updates in the menu of the icon.")));
+    crate::update::clean();
+    crate::update::watch(|version| {
+        let what = if crate::update::can_install() { "is downloaded. To install it, choose" } else { "is available, see" };
+        crate::platform::notify(&format!("Version {version} {what} \"Check for updates\" in the menu of the icon."));
+    });
 
     let mut x11 = None;
     match hotkeys_by() {
@@ -164,6 +170,7 @@ pub fn run() -> Result<()> {
         };
         match event {
             Event::Quit => return Ok(()),
+            Event::Restart => crate::platform::error_box(&format!("{:#}", crate::update::restart())),
             Event::Settings => {
                 settings = false;
                 if let Some(Err(e)) = x11.as_mut().map(X11Keys::load) {
@@ -181,7 +188,10 @@ pub fn run() -> Result<()> {
                         let send = send.clone();
                         // Without this ended processes stay in the list of the system
                         std::thread::spawn(move || {
-                            let _ = child.wait();
+                            let end = child.wait();
+                            if command == ["update"] && end.is_ok_and(|s| s.code() == Some(crate::update::RESTART)) {
+                                let _ = send.send(Event::Restart);
+                            }
                             if is_settings {
                                 let _ = send.send(Event::Settings);
                             }

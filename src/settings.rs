@@ -85,7 +85,7 @@ impl Settings {
         rows(ui, "Startup and updates", |ui| {
             row(ui, "Start at logon", "Shows the icon next to the clock", |ui, _| drop(switch(ui, &mut c.autostart, "Start at logon")));
             line(ui);
-            let hint = if cfg!(windows) { "Downloads new versions, a restart or exit installs them" } else { "Tells you about new versions" };
+            let hint = if cfg!(windows) { "Downloads new versions, a restart or exit installs them" } else { "Downloads new versions and tells you about them" };
             row(ui, "Look for updates", hint, |ui, _| drop(switch(ui, &mut c.auto_update, "Look for updates")));
         });
     }

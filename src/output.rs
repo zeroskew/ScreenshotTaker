@@ -110,7 +110,7 @@ pub fn save_as(img: &RgbaImage, cfg: &Config, title: &str) -> Result<Option<Path
 #[cfg(target_os = "linux")]
 fn offer(kind: &str, data: &[u8]) -> Result<()> {
     use std::process::{Command, Stdio};
-    let mut child = Command::new(std::env::current_exe()?).args(["offer", kind]).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+    let mut child = Command::new(crate::exe()?).args(["offer", kind]).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
     child.stdin.take().context("can't copy")?.write_all(data)?;
     // It ends at once only when it fails
     for _ in 0..5 {

@@ -37,7 +37,8 @@ ScreenshotTaker asks GitHub for a new version a minute after it starts and then 
 
 - Windows: the new version is downloaded and replaces the exe when you choose "Restart to update" in the menu, or exit.
   Open editors stay open.
-- Linux: it only tells you, install the new package like the first one.
+- Linux: the new package is downloaded, "Install and restart" in the window of "Check for updates…" installs it with `dnf`.
+  The desktop asks for your password. Without `dnf` or `pkexec` it only tells you about the new version.
 
 ### Linux
 

@@ -32,7 +32,7 @@ use config::{Config, Destination, State};
 use icon::icon;
 use overlay::{Done, Job, Mode, Outcome};
 use image::RgbaImage;
-use std::{path::Path, process, time::Duration};
+use std::{path::{Path, PathBuf}, process, time::Duration};
 
 const HELP: &str = "ScreenshotTaker [command]
 
@@ -46,9 +46,19 @@ const HELP: &str = "ScreenshotTaker [command]
   open [file]  Edit an image file
   settings     Change the settings";
 
+/// The file of this program. Linux marks the path after an update replaced the file, the new one is at the same place.
+pub fn exe() -> Result<PathBuf> {
+    let exe = std::env::current_exe()?;
+    #[cfg(target_os = "linux")]
+    if let Some(path) = exe.to_str().and_then(|p| p.strip_suffix(" (deleted)")) {
+        return Ok(path.into());
+    }
+    Ok(exe)
+}
+
 /// Start another ScreenshotTaker process.
 pub fn spawn(args: &[&str]) -> Result<process::Child> {
-    process::Command::new(std::env::current_exe()?).args(args).spawn().context("can't start ScreenshotTaker")
+    process::Command::new(exe()?).args(args).spawn().context("can't start ScreenshotTaker")
 }
 
 /// Take the picture. None when another capture is going on.
