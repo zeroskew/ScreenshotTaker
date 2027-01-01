@@ -18,6 +18,8 @@ use std::{collections::VecDeque, path::PathBuf, sync::Arc};
 
 const CTRL: Modifiers = Modifiers::COMMAND;
 const CTRL_SHIFT: Modifiers = Modifiers { shift: true, ..Modifiers::COMMAND };
+/// Width of the scroll bars of the canvas
+const SCROLL_BAR: f32 = 14.0;
 /// On the system clipboard after copying objects, so a later paste knows that they are the newest content
 const OBJECTS_MARKER: &str = "[ScreenshotTaker objects]";
 
@@ -128,6 +130,8 @@ pub struct Editor {
     /// Screen pixels per image pixel, None fits the window
     zoom: Option<f32>,
     pan: Vec2,
+    /// Where the mouse holds the handle of a scroll bar
+    grab: f32,
     actions: VecDeque<Action>,
     /// Message in the status bar, true for an error
     status: (String, bool),
@@ -165,6 +169,7 @@ impl Editor {
             clip: Vec::new(),
             zoom: None,
             pan: Vec2::ZERO,
+            grab: 0.0,
             actions: VecDeque::new(),
             status: (String::new(), false),
             resize: None,
@@ -704,17 +709,15 @@ impl Editor {
         let response = ui.allocate_rect(rect, Sense::click_and_drag());
         let ppp = ctx.pixels_per_point();
         let size = vec2(self.doc.base.width() as f32, self.doc.base.height() as f32);
-        let painter = ui.painter_at(rect);
+        // The point of the picture under the mouse while zooming
+        let mut fixed = None;
 
         if response.contains_pointer() {
             let (scroll, zoom) = ctx.input(|i| (i.smooth_scroll_delta(), i.zoom_delta()));
             if zoom != 1.0 {
                 let old = self.scale;
                 let z = (old * ppp * zoom).clamp(0.05, 16.0);
-                if let Some(p) = ctx.pointer_latest_pos() {
-                    // The pixel under the mouse stays where it is
-                    self.pan = (self.pan + (p - rect.center())) * (z / ppp / old) - (p - rect.center());
-                }
+                fixed = ctx.pointer_latest_pos().map(|p| (p, (p - self.origin) / old));
                 self.zoom = Some(z);
             } else {
                 self.pan -= scroll;
@@ -723,9 +726,23 @@ impl Editor {
         // A picture isn't enlarged to fit
         let fit = ((rect.size() - Vec2::splat(20.0)) * ppp / size).min_elem().clamp(0.05, 1.0);
         self.scale = self.zoom.unwrap_or(fit) / ppp;
-        let over = ((size * self.scale + Vec2::splat(40.0) - rect.size()) / 2.0).max(Vec2::ZERO);
+        // A scroll bar takes space from the other direction, which may then need one too
+        let shown = size * self.scale;
+        let mut bars = [shown.x > rect.width(), shown.y > rect.height()];
+        bars = [shown.x > rect.width() - if bars[1] { SCROLL_BAR } else { 0.0 }, shown.y > rect.height() - if bars[0] { SCROLL_BAR } else { 0.0 }];
+        let view = Rect::from_min_max(rect.min, rect.max - vec2(if bars[1] { SCROLL_BAR } else { 0.0 }, if bars[0] { SCROLL_BAR } else { 0.0 }));
+        let painter = ui.painter_at(view);
+        if let Some((p, v)) = fixed {
+            self.pan = view.center() - p + v * self.scale - shown / 2.0;
+        }
+        let over = ((shown + Vec2::splat(40.0) - view.size()) / 2.0).max(Vec2::ZERO);
         self.pan = self.pan.clamp(-over, over);
-        let origin = rect.center() - size * self.scale / 2.0 - self.pan;
+        for axis in 0..2 {
+            if bars[axis] {
+                self.scroll_bar(ui, view, axis, over[axis]);
+            }
+        }
+        let origin = view.center() - size * self.scale / 2.0 - self.pan;
         // On whole pixels the picture stays sharp
         self.origin = pos2((origin.x * ppp).round() / ppp, (origin.y * ppp).round() / ppp);
 
@@ -766,6 +783,37 @@ impl Editor {
         self.refresh(&ctx);
         self.paint(&painter, size);
         self.text_box(ui);
+    }
+
+    /// The scroll bar below (axis 0) or right of (axis 1) the view. The picture moves up to `over` to both sides.
+    fn scroll_bar(&mut self, ui: &mut Ui, view: Rect, axis: usize, over: f32) {
+        let track = if axis == 0 {
+            Rect::from_min_size(view.left_bottom(), vec2(view.width(), SCROLL_BAR))
+        } else {
+            Rect::from_min_size(view.right_top(), vec2(SCROLL_BAR, view.height()))
+        };
+        let (start, length) = (track.min[axis], track.size()[axis]);
+        let handle = (length * length / (length + 2.0 * over)).max(28.0).min(length);
+        let room = (length - handle).max(1.0);
+        let at = |pan: f32| start + (pan + over) / (2.0 * over) * room;
+
+        let response = ui.interact(track, ui.scope_id().with(("scroll bar", axis)), Sense::drag());
+        let held = response.is_pointer_button_down_on();
+        if held && let Some(p) = ui.ctx().pointer_latest_pos() {
+            if ui.input(|i| i.pointer.any_pressed()) {
+                // Beside the handle, its middle jumps to the mouse
+                let inside = p[axis] - at(self.pan[axis]);
+                self.grab = if (0.0..=handle).contains(&inside) { inside } else { handle / 2.0 };
+            }
+            self.pan[axis] = ((p[axis] - self.grab - start) / room * 2.0 * over - over).clamp(-over, over);
+        }
+
+        let colors = theme::colors(ui.ctx());
+        let mut r = track;
+        r.min[axis] = at(self.pan[axis]);
+        r.max[axis] = r.min[axis] + handle;
+        ui.painter().rect_filled(track, 0.0, colors.panel);
+        ui.painter().rect_filled(r.shrink(3.0), SCROLL_BAR / 2.0, if held || response.hovered() { colors.muted } else { colors.hover });
     }
 
     fn cursor_icon(&self, pos: Pos2) -> CursorIcon {
@@ -1701,6 +1749,56 @@ mod tests {
         h.step();
         assert_eq!(h.state().doc.objects.len(), 1);
         assert!(h.query_by_label("Save").is_some() && h.query_by_label("Copy image").is_some());
+    }
+
+    #[test]
+    fn scroll_bars_of_an_enlarged_picture() {
+        let mut h = harness();
+        // The bar would be here, right of the picture
+        let (top, bottom) = (pos2(893.0, 100.0), pos2(893.0, 510.0));
+        h.hover_at(top);
+        button(&mut h, top, true);
+        button(&mut h, top, false);
+        assert_eq!(h.state().pan, Vec2::ZERO);
+
+        h.state_mut().zoom = Some(4.0);
+        h.step();
+        h.step();
+        shot(&mut h, "scroll-bars");
+        // A press on the track moves the handle there, then it follows the mouse
+        h.hover_at(top);
+        h.step();
+        button(&mut h, top, true);
+        let up = h.state().pan;
+        assert!(up.y < -300.0 && up.x == 0.0, "{up:?}");
+        h.hover_at(bottom);
+        h.step();
+        button(&mut h, bottom, false);
+        let down = h.state().pan;
+        assert!(down.y > 300.0 && down.x == 0.0, "{down:?}");
+        // The end of the picture shows, and nothing was drawn or selected
+        assert!(at(&h, 0.0, 300.0).y < 520.0);
+        assert!(h.state().doc == h.state().saved && h.state().drag.is_none());
+        // Holding the handle without moving it changes nothing
+        let handle = pos2(893.0, 480.0);
+        h.hover_at(handle);
+        h.step();
+        button(&mut h, handle, true);
+        button(&mut h, handle, false);
+        assert!((h.state().pan - down).length() < 0.1);
+
+        // Zooming keeps the point under the mouse, also when the bars appear
+        h.state_mut().zoom = Some(1.0);
+        h.state_mut().pan = Vec2::ZERO;
+        h.step();
+        h.step();
+        let mouse = at(&h, 200.0, 130.0);
+        h.hover_at(mouse);
+        h.step();
+        h.event(Event::Zoom(3.0));
+        h.step();
+        h.step();
+        assert!(h.state().scale > 2.0 && (at(&h, 200.0, 130.0) - mouse).length() < 2.0);
     }
 
     #[test]
