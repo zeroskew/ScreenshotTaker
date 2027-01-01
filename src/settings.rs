@@ -215,7 +215,7 @@ pub fn run() -> anyhow::Result<()> {
         .with_title("ScreenshotTaker settings")
         .with_app_id(crate::platform::APP_ID)
         .with_inner_size(SIZE)
-        .with_icon(crate::icon());
+        .with_icon(crate::icon(64));
     let options = eframe::NativeOptions { viewport, centered: true, ..Default::default() };
     eframe::run_native("ScreenshotTaker", options, Box::new(|cc| {
         crate::theme::apply(&cc.egui_ctx);

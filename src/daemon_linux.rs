@@ -28,7 +28,7 @@ impl ksni::Tray for Tray {
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        let i = crate::icon();
+        let i = crate::icon(32);
         let data = i.rgba.chunks_exact(4).flat_map(|p| [p[3], p[0], p[1], p[2]]).collect();
         vec![ksni::Icon { width: i.width as i32, height: i.height as i32, data }]
     }

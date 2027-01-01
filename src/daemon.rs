@@ -114,7 +114,7 @@ fn icon() -> Result<bool> {
     menu.append(&PredefinedMenuItem::separator())?;
     menu.append(&quit)?;
 
-    let icon = crate::icon();
+    let icon = crate::icon(32);
     let tray = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false)

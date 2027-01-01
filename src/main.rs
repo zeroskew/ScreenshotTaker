@@ -14,6 +14,7 @@ mod effects;
 mod feedback;
 mod hotkeys;
 mod http;
+mod icon;
 mod output;
 mod overlay;
 mod platform;
@@ -28,6 +29,7 @@ mod widgets;
 use anyhow::{Context, Result, bail};
 use capture::Desktop;
 use config::{Config, Destination, State};
+use icon::icon;
 use overlay::{Done, Job, Mode, Outcome};
 use image::RgbaImage;
 use std::{path::Path, process, time::Duration};
@@ -47,33 +49,6 @@ const HELP: &str = "ScreenshotTaker [command]
 /// Start another ScreenshotTaker process.
 pub fn spawn(args: &[&str]) -> Result<process::Child> {
     process::Command::new(std::env::current_exe()?).args(args).spawn().context("can't start ScreenshotTaker")
-}
-
-pub fn icon() -> eframe::egui::IconData {
-    use tiny_skia::*;
-    const N: u32 = 32;
-    let mut map = Pixmap::new(N, N).expect("size is fine");
-    let mut paint = Paint { anti_alias: true, ..Default::default() };
-    paint.set_color_rgba8(20, 120, 90, 255);
-    let disc = PathBuilder::from_circle(16.0, 16.0, 16.0).expect("valid circle");
-    map.fill_path(&disc, &paint, FillRule::Winding, Transform::identity(), None);
-    paint.set_color_rgba8(255, 255, 255, 255);
-    // Corners of a selection
-    let mut b = PathBuilder::new();
-    for (x, y, dx, dy) in [(8.0, 8.0, 1.0, 1.0), (24.0, 8.0, -1.0, 1.0), (24.0, 24.0, -1.0, -1.0), (8.0, 24.0, 1.0, -1.0)] {
-        b.move_to(x + dx * 5.0, y);
-        b.line_to(x, y);
-        b.line_to(x, y + dy * 5.0);
-    }
-    let stroke = Stroke { width: 2.5, ..Default::default() };
-    if let Some(p) = b.finish() {
-        map.stroke_path(&p, &paint, &stroke, Transform::identity(), None);
-    }
-    if let Some(p) = PathBuilder::from_circle(16.0, 16.0, 3.0) {
-        map.fill_path(&p, &paint, FillRule::Winding, Transform::identity(), None);
-    }
-    let rgba = map.pixels().iter().map(|p| p.demultiply()).flat_map(|c| [c.red(), c.green(), c.blue(), c.alpha()]).collect();
-    eframe::egui::IconData { rgba, width: N, height: N }
 }
 
 /// Take the picture. None when another capture is going on.

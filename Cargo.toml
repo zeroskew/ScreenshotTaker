@@ -1,6 +1,6 @@
 [package]
 name = "ScreenshotTaker"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 license = "GPL-3.0-or-later"
 description = "Screenshot tool with annotation editor, a Rust port of the core of Greenshot"
@@ -61,7 +61,11 @@ wayland-protocols-plasma = { version = "0.3", features = ["client"] }
 x11rb = { version = "0.13", features = ["randr", "xfixes"] }
 zbus = "6"
 
+[build-dependencies]
+winresource = "0.1"
+
 [dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["ico"] }
 egui_system_font_provider = "0.38"
 egui_kittest = { version = "0.38", features = ["wgpu", "snapshot"] }
 

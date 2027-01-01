@@ -1438,7 +1438,7 @@ fn tool_icon(p: &Painter, b: Rect, c: Color32, back: Color32, tool: Tool) {
 pub fn run(image: RgbaImage, title: String, cfg: Config) -> anyhow::Result<()> {
     let size = vec2((image.width() as f32 + 120.0).clamp(760.0, 1400.0), (image.height() as f32 + 160.0).clamp(520.0, 900.0));
     let name = if title.is_empty() { "ScreenshotTaker".into() } else { format!("{title} - ScreenshotTaker") };
-    let viewport = egui::ViewportBuilder::default().with_title(name).with_app_id(crate::platform::APP_ID).with_inner_size(size).with_icon(crate::icon());
+    let viewport = egui::ViewportBuilder::default().with_title(name).with_app_id(crate::platform::APP_ID).with_inner_size(size).with_icon(crate::icon(64));
     let options = eframe::NativeOptions { viewport, centered: true, run_and_return: true, ..Default::default() };
     let editor = Editor::new(image, title, cfg, State::load());
     eframe::run_native("ScreenshotTaker", options, Box::new(|cc| {

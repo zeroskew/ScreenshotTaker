@@ -133,7 +133,7 @@ pub fn run() -> anyhow::Result<()> {
         .with_inner_size(SIZE)
         .with_resizable(false)
         .with_maximize_button(false)
-        .with_icon(crate::icon());
+        .with_icon(crate::icon(64));
     let options = eframe::NativeOptions { viewport, centered: true, ..Default::default() };
     let installed = Arc::new(Mutex::new(false));
     let window = UpdateWindow { status: Arc::new(Mutex::new(Status::Checking)), installed: installed.clone() };

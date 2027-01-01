@@ -67,7 +67,9 @@ ScreenshotTaker asks GitHub for a new version a minute after it starts and then 
 | `update.rs`, `update_window.rs`, `http.rs` | finds, downloads and installs new versions |
 | `curtain.rs` | keeps a new window hidden until it has a picture |
 | `platform.rs` | the small differences between systems |
+| `icon.rs` | the icon of the program |
 | `packaging/linux` | files for the application menu and KDE |
+| `packaging/windows`, `build.rs` | the icon of the exe |
 
 `cargo test` runs without opening windows.
 
