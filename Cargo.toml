@@ -1,6 +1,6 @@
 [package]
 name = "ScreenshotTaker"
-version = "0.1.9"
+version = "0.1.10"
 edition = "2024"
 license = "GPL-3.0-or-later"
 description = "Screenshot tool with annotation editor, a Rust port of the core of Greenshot"
@@ -49,7 +49,7 @@ toml = "*"
 [target.'cfg(windows)'.dependencies]
 xcap = "0.11"
 tray-icon = "0.29"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_Networking_WinHttp", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_System_Registry", "Win32_System_Threading"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_Networking_WinHttp", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_Threading"] }
 
 # No library here needs C code: the Linux version is built on Windows too, see scripts/Build Linux RPM.ps1
 [target.'cfg(target_os = "linux")'.dependencies]

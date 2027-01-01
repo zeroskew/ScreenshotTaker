@@ -18,6 +18,7 @@ mod icon;
 mod output;
 mod overlay;
 mod platform;
+mod recorder;
 mod render;
 mod settings;
 mod theme;
@@ -185,6 +186,11 @@ fn run(args: &[String]) -> Result<()> {
         },
         ["open", path] => open(Path::new(path)),
         ["settings"] => settings::run(),
+        // Not in the help: the settings start these as administrator
+        #[cfg(windows)]
+        ["autostart", "on", user] => platform::autostart_task(Some(user)),
+        #[cfg(windows)]
+        ["autostart", "off"] => platform::autostart_task(None),
         // Not in the help: only the icon can restart after it
         ["update"] => update_window::run(),
         _ => {

@@ -8,7 +8,7 @@ mod imp {
     use crate::capture::Pointer;
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows_sys::Win32::{
-        Foundation::{HWND, POINT},
+        Foundation::{CloseHandle, ERROR_CANCELLED, HWND, POINT},
         Graphics::Dwm::{DWMWA_CLOAK, DWMWA_TRANSITIONS_FORCEDISABLED, DwmFlush, DwmSetWindowAttribute},
         Graphics::Gdi::{
             BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject, GdiFlush,
@@ -16,9 +16,12 @@ mod imp {
         },
         Media::Audio::{PlaySoundW, SND_MEMORY, SND_NODEFAULT},
         System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegDeleteKeyValueW, RegSetKeyValueW},
-        System::Threading::GetCurrentThreadId,
+        System::Threading::{GetCurrentThreadId, GetExitCodeProcess, INFINITE, WaitForSingleObject},
         UI::{
-            Shell::{NIF_INFO, NIIF_INFO, NIIF_NOSOUND, NIM_MODIFY, NOTIFYICONDATAW, Shell_NotifyIconW},
+            Shell::{
+                IsUserAnAdmin, NIF_INFO, NIIF_INFO, NIIF_NOSOUND, NIM_MODIFY, NOTIFYICONDATAW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS,
+                SHELLEXECUTEINFOW, ShellExecuteExW, Shell_NotifyIconW,
+            },
             HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext},
             WindowsAndMessaging::{
                 CURSOR_SHOWING, CURSORINFO, DI_NORMAL, DrawIconEx, GetCursorInfo, GetIconInfo, ICONINFO,
@@ -197,9 +200,115 @@ mod imp {
 
     pub fn no_animation(_: &eframe::CreationContext<'_>) {}
 
-    /// The Task Manager keeps its own list of what the user turned off there, so this doesn't undo that.
-    pub fn autostart_entry(on: bool, _asked: bool) -> anyhow::Result<()> {
-        run_entry("Software\\Microsoft\\Windows\\CurrentVersion\\Run", on)
+    /// Only a scheduled task can start a program as administrator at logon without a question. Without administrator rights the
+    /// hotkeys don't work while a window of an administrator program is active.
+    const TASK: &str = "ScreenshotTaker elevated";
+
+    /// The switch in the settings makes the task, which Windows asks the user to allow. Without that the normal entry has to do.
+    /// Never both: the one without administrator rights could win. The Task Manager keeps its own list of what the user turned off
+    /// there, so this doesn't undo that.
+    pub fn autostart_entry(on: bool, asked: bool) -> anyhow::Result<()> {
+        let mut task = task_exists();
+        if asked && (on || task) {
+            let allowed = if unsafe { IsUserAnAdmin() } != 0 { autostart_task(on.then(user).as_deref()).map(|_| true)? } else { ask_for_task(on)? };
+            if !on && !allowed {
+                anyhow::bail!("Windows needs your permission to remove the task \"{TASK}\"");
+            }
+            task = on && (allowed || task);
+        }
+        run_entry("Software\\Microsoft\\Windows\\CurrentVersion\\Run", on && !task)
+    }
+
+    fn user() -> String {
+        let var = |name| std::env::var(name).unwrap_or_default();
+        format!("{}\\{}", var("USERDOMAIN"), var("USERNAME"))
+    }
+
+    fn schtasks() -> std::process::Command {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let windows = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+        let mut c = std::process::Command::new(std::path::Path::new(&windows).join("System32\\schtasks.exe"));
+        c.creation_flags(CREATE_NO_WINDOW).stdin(std::process::Stdio::null());
+        c
+    }
+
+    fn task_exists() -> bool {
+        schtasks().args(["/query", "/tn", TASK]).output().is_ok_and(|o| o.status.success())
+    }
+
+    /// Run `autostart_task` in a process with administrator rights. Returns false when the user doesn't allow it.
+    fn ask_for_task(on: bool) -> anyhow::Result<bool> {
+        let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+        // The administrator can be another user than this one
+        let args = if on { format!("autostart on \"{}\"", user()) } else { "autostart off".into() };
+        let (verb, exe, args) = (wide("runas"), wide(&std::env::current_exe()?.display().to_string()), wide(&args));
+        unsafe {
+            let mut info = SHELLEXECUTEINFOW {
+                cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+                fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
+                lpVerb: verb.as_ptr(),
+                lpFile: exe.as_ptr(),
+                lpParameters: args.as_ptr(),
+                nShow: SW_HIDE,
+                ..std::mem::zeroed()
+            };
+            if ShellExecuteExW(&mut info) == 0 {
+                let e = std::io::Error::last_os_error();
+                return if e.raw_os_error() == Some(ERROR_CANCELLED as i32) { Ok(false) } else { Err(e.into()) };
+            }
+            let mut code = 1;
+            WaitForSingleObject(info.hProcess, INFINITE);
+            GetExitCodeProcess(info.hProcess, &mut code);
+            CloseHandle(info.hProcess);
+            anyhow::ensure!(code == 0, "can't change the task \"{TASK}\"");
+        }
+        Ok(true)
+    }
+
+    /// Make the task for this user, or remove it. Needs administrator rights.
+    pub fn autostart_task(user: Option<&str>) -> anyhow::Result<()> {
+        let out = if let Some(user) = user {
+            let file = std::env::temp_dir().join(format!("ScreenshotTaker-task-{}.xml", std::process::id()));
+            let xml = task_xml(user, &std::env::current_exe()?);
+            std::fs::write(&file, xml.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>())?;
+            let out = schtasks().args(["/create", "/f", "/tn", TASK, "/xml"]).arg(&file).output();
+            let _ = std::fs::remove_file(&file);
+            out?
+        } else {
+            schtasks().args(["/delete", "/f", "/tn", TASK]).output()?
+        };
+        anyhow::ensure!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr).trim());
+        Ok(())
+    }
+
+    /// The defaults would end it after three days, not start it on battery and give it a low priority (7, 4 is normal).
+    fn task_xml(user: &str, exe: &std::path::Path) -> String {
+        // Tells schtasks that it is UTF-16
+        const BOM: char = '\u{feff}';
+        let escape = |s: String| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+        let user = escape(user.into());
+        let dir = escape(exe.parent().unwrap_or(exe).display().to_string());
+        let exe = escape(exe.display().to_string());
+        format!(
+            r#"{BOM}<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>Launch Screenshot Taker elevated at user sign-in.</Description></RegistrationInfo>
+  <Triggers><LogonTrigger><UserId>{user}</UserId></LogonTrigger></Triggers>
+  <Principals><Principal id="Author">
+    <UserId>{user}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel>
+  </Principal></Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>4</Priority>
+  </Settings>
+  <Actions Context="Author"><Exec><Command>{exe}</Command><WorkingDirectory>{dir}</WorkingDirectory></Exec></Actions>
+</Task>
+"#
+        )
     }
 
     fn run_entry(key: &str, on: bool) -> anyhow::Result<()> {
@@ -218,6 +327,15 @@ mod imp {
     #[cfg(test)]
     mod tests {
         use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegDeleteTreeW, RegGetValueW};
+
+        #[test]
+        fn task_runs_this_user_and_program() {
+            let xml = super::task_xml("PC\\Tom & Co", std::path::Path::new("C:\\A & B\\ScreenshotTaker.exe"));
+            assert!(xml.starts_with("\u{feff}<?xml"));
+            assert_eq!(xml.matches("<UserId>PC\\Tom &amp; Co</UserId>").count(), 2);
+            assert!(xml.contains("<Command>C:\\A &amp; B\\ScreenshotTaker.exe</Command><WorkingDirectory>C:\\A &amp; B</WorkingDirectory>"));
+            assert!(xml.contains("<RunLevel>HighestAvailable</RunLevel>"));
+        }
 
         #[test]
         fn autostart_writes_and_removes_its_entry() {

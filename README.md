@@ -16,12 +16,15 @@ Linux: `sudo dnf install ./ScreenshotTaker-*.x86_64.rpm`, then start Screenshot 
 `scripts/Build and Deploy to Fedora VM.ps1` also installs and starts it in a VMware machine, set at the top of the script.
 
 An icon appears next to the clock. From then on Screenshot Taker starts at logon, the settings can turn that off.
+On Windows, turning "Start at logon" on in the settings makes a scheduled task which starts it as administrator, so that the
+hotkeys also work in administrator programs. Windows asks for permission once. Without it, or if you never touched the switch,
+it starts without administrator rights.
 
 A capture opens in the editor and is copied to the clipboard. The settings can change both, for example to a menu that asks
 each time.
 
 Ctrl+PrintScreen captures a region you select. The icon's menu also captures a window, the full screen or the last region
-again. Those have no hotkeys, set them in the settings if you want.
+again. Those have no hotkeys. To set one, click its field in the settings and press the keys.
 
 While selecting: Space switches between region and window, Z shows or hides the magnifier, the arrow keys move the mouse
 by a pixel (Ctrl: ten), Shift keeps the width or the height, Enter starts and ends a selection, Esc cancels.
@@ -64,6 +67,7 @@ Screenshot Taker asks GitHub for a new version a minute after it starts and then
 | `output.rs` | files and clipboard |
 | `daemon.rs` | Windows: tray icon and hotkeys. Keeps one hidden `ScreenshotTaker standby` process ready, so a capture shows at once |
 | `daemon_linux.rs` | Linux: the same without the waiting process |
+| `recorder.rs` | the field which takes the pressed keys as a hotkey |
 | `hotkeys.rs`, `feedback.rs` | names of hotkeys and commands, the camera sound |
 | `update.rs`, `update_window.rs`, `http.rs` | finds, downloads and installs new versions |
 | `curtain.rs` | keeps a new window hidden until it has a picture |

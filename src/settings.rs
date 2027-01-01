@@ -3,6 +3,7 @@
 use crate::{
     config::{Config, Destination},
     output::FORMATS,
+    recorder::recorder,
     theme::{Kind, button, colors, footer},
     widgets::{Icon, combo, line, page_button, row, rows, switch},
 };
@@ -23,6 +24,10 @@ pub struct Settings {
     page: Page,
     /// The setting before this window changed it
     autostart: bool,
+    /// A hotkey field waits for keys
+    recording: bool,
+    #[cfg(windows)]
+    hook: Option<crate::recorder::hook::Hook>,
 }
 
 const FIELD: f32 = 250.0;
@@ -30,7 +35,16 @@ const SIZE: [f32; 2] = [700.0, 690.0];
 
 impl Settings {
     pub fn new(cfg: Config) -> Self {
-        Self { dir: cfg.output_dir.display().to_string(), autostart: cfg.autostart, cfg, error: String::new(), page: Page::Capture }
+        Self {
+            dir: cfg.output_dir.display().to_string(),
+            autostart: cfg.autostart,
+            cfg,
+            error: String::new(),
+            page: Page::Capture,
+            recording: false,
+            #[cfg(windows)]
+            hook: None,
+        }
     }
 
     fn save(&mut self) -> anyhow::Result<()> {
@@ -40,8 +54,10 @@ impl Settings {
             self.page = Page::Hotkeys;
             return Err(e);
         }
-        self.cfg.save()?;
-        crate::platform::autostart(self.cfg.autostart, self.cfg.autostart != self.autostart)
+        // First, so that the setting stays as it was when this fails
+        crate::platform::autostart(self.cfg.autostart, self.cfg.autostart != self.autostart)?;
+        self.autostart = self.cfg.autostart;
+        self.cfg.save()
     }
 
     fn capture(&mut self, ui: &mut Ui) {
@@ -84,7 +100,8 @@ impl Settings {
             });
         });
         rows(ui, "Startup and updates", |ui| {
-            row(ui, "Start at logon", "Shows the icon next to the clock", |ui, _| drop(switch(ui, &mut c.autostart, "Start at logon")));
+            let hint = if cfg!(windows) { "As administrator, if you allow it when Windows asks" } else { "Shows the icon next to the clock" };
+            row(ui, "Start at logon", hint, |ui, _| drop(switch(ui, &mut c.autostart, "Start at logon")));
             line(ui);
             let hint = if cfg!(windows) { "Downloads new versions, a restart or exit installs them" } else { "Downloads new versions and tells you about them" };
             row(ui, "Look for updates", hint, |ui, _| drop(switch(ui, &mut c.auto_update, "Look for updates")));
@@ -144,6 +161,7 @@ impl Settings {
             }
         }
         let c = &mut self.cfg;
+        let recording = &mut self.recording;
         rows(ui, "Hotkeys", |ui| {
             for (i, (name, key)) in [
                 ("Capture region", &mut c.hotkey_region),
@@ -155,14 +173,15 @@ impl Settings {
                     line(ui);
                 }
                 row(ui, name, "", |ui, label| {
-                    ui.add(field(key, 180.0).hint_text("None")).labelled_by(label);
+                    *recording |= recorder(ui, key, name, label);
                 });
             }
         });
-        ui.label(RichText::new("Write the keys like PrintScreen or Ctrl+Shift+F9. Leave a field empty for no hotkey.").size(12.0).color(colors(ui.ctx()).muted));
+        ui.label(RichText::new("Click a field and press the keys, like PrintScreen or Ctrl+Shift+F9. Backspace removes the hotkey.").size(12.0).color(colors(ui.ctx()).muted));
     }
 
     pub fn ui(&mut self, ui: &mut Ui) {
+        self.recording = false;
         let panel = |ui: &Ui, x, y| egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::symmetric(x, y));
         egui::Panel::left("pages").resizable(false).exact_size(168.0).frame(panel(ui, 10, 14)).show(ui, |ui| {
             for (page, icon, name) in [(Page::Capture, Icon::Camera, "Capture"), (Page::Files, Icon::Folder, "Files"), (Page::Hotkeys, Icon::Keyboard, "Hotkeys"), (Page::About, Icon::Info, "About")] {
@@ -213,6 +232,12 @@ fn field(text: &mut String, width: f32) -> egui::TextEdit<'_> {
 impl eframe::App for Settings {
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         Settings::ui(self, ui);
+        #[cfg(windows)]
+        if !(self.recording && ui.input(|i| i.focused)) {
+            self.hook = None;
+        } else if self.hook.is_none() {
+            self.hook = crate::recorder::hook::Hook::new(ui.ctx());
+        }
     }
 }
 
@@ -267,6 +292,31 @@ mod tests {
         h.run_steps(3);
         h.get_by_label("Screenshot Taker is brought to you by Dima Polyakov");
         shot(&mut h, "settings-about");
+    }
+
+    #[test]
+    fn pressed_keys_become_the_hotkey() {
+        let mut h = harness(Config { output_dir: "shots".into(), ..Default::default() });
+        h.get_by_label("Hotkeys").click();
+        h.run_steps(3);
+        h.get_by_role_and_label(egui::Role::Button, "Capture active window: None").click();
+        h.run_steps(3);
+        assert!(h.state().recording);
+        shot(&mut h, "settings-recording");
+        h.key_press(egui::Key::A);
+        h.run_steps(3);
+        assert_eq!(h.state().cfg.hotkey_window, "");
+        h.key_press_modifiers(egui::Modifiers { ctrl: true, shift: true, command: true, ..Default::default() }, egui::Key::F9);
+        h.run_steps(3);
+        assert_eq!(h.state().cfg.hotkey_window, "Ctrl+Shift+F9");
+        assert_eq!(h.state().cfg.hotkey_region, "Ctrl+PrintScreen");
+        h.key_press(egui::Key::Backspace);
+        h.run_steps(3);
+        assert_eq!(h.state().cfg.hotkey_window, "");
+        h.get_by_label("Remove hotkey: Capture region").click();
+        h.run_steps(3);
+        assert_eq!(h.state().cfg.hotkey_region, "");
+        assert!(!h.state().recording);
     }
 
     #[test]
