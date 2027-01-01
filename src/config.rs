@@ -16,6 +16,16 @@ pub enum Destination {
     Clipboard,
 }
 
+/// Where the capture screen shows the size of the selection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Dimensions {
+    None,
+    Center,
+    /// The width at the top, the height at the left
+    Sides,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -34,6 +44,9 @@ pub struct Config {
     pub jpeg_quality: u8,
     pub copy_path_after_save: bool,
     pub show_magnifier: bool,
+    /// Red, green, blue
+    pub selection_color: [u8; 3],
+    pub dimensions: Dimensions,
     pub capture_mouse: bool,
     pub sound: bool,
     pub notifications: bool,
@@ -63,6 +76,8 @@ impl Default for Config {
             jpeg_quality: 80,
             copy_path_after_save: false,
             show_magnifier: true,
+            selection_color: [0, 153, 51],
+            dimensions: Dimensions::Center,
             capture_mouse: false,
             sound: false,
             notifications: true,
@@ -163,7 +178,7 @@ mod tests {
 
     #[test]
     fn settings_survive_a_round_trip() {
-        let c = Config { destination: Destination::SaveAs, delay_ms: 5, ..Default::default() };
+        let c = Config { destination: Destination::SaveAs, delay_ms: 5, selection_color: [1, 2, 3], dimensions: Dimensions::Sides, ..Default::default() };
         assert_eq!(toml::from_str::<Config>(&toml::to_string_pretty(&c).unwrap()).unwrap(), c);
         let mut s = State { last_region: Some(IRect::new(-5, 0, 10, 20)), ..Default::default() };
         s.set_style(Tool::Arrow, Style { thickness: 7.0, ..Default::default() });

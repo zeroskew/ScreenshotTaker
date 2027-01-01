@@ -30,6 +30,8 @@ While selecting: Space switches between region and window, Z shows or hides the 
 by a pixel (Ctrl: ten), Shift keeps the width or the height, Enter starts and ends a selection, Esc cancels.
 Press the right mouse button while you hold the left one to type the exact size, or change it with the arrows.
 
+The settings can change the color of the selection, and show its dimensions at the center, at the sides or not at all.
+
 Every capture also works as a command, see `ScreenshotTaker help`. Settings are in the settings window, or in
 `%APPDATA%\ScreenshotTaker\config\config.toml` (Linux: `~/.config/screenshottaker/config.toml`).
 

@@ -316,6 +316,18 @@ fn swatch(p: &Painter, r: Rect, c: Rgba, edge: Color32) {
 
 /// Shows a color and opens the palette. `clear` allows no color at all.
 pub fn color_button(ui: &mut Ui, value: &mut Rgba, name: &str, clear: bool) {
+    color_popup(ui, value, name, clear, egui::color_picker::Alpha::OnlyBlend);
+}
+
+/// The same for a color which can't be transparent.
+pub fn rgb_button(ui: &mut Ui, value: &mut [u8; 3], name: &str) {
+    let [r, g, b] = *value;
+    let mut rgba = [r, g, b, 255];
+    color_popup(ui, &mut rgba, name, false, egui::color_picker::Alpha::Opaque);
+    *value = [rgba[0], rgba[1], rgba[2]];
+}
+
+fn color_popup(ui: &mut Ui, value: &mut Rgba, name: &str, clear: bool, alpha: egui::color_picker::Alpha) {
     let c = colors(ui.ctx());
     let (rect, r) = ui.allocate_exact_size(vec2(44.0, 28.0), Sense::click());
     r.widget_info(|| WidgetInfo::labeled(egui::Role::ColorWell, true, name));
@@ -364,7 +376,7 @@ pub fn color_button(ui: &mut Ui, value: &mut Rgba, name: &str, clear: bool) {
         let old = ui.data(|d| d.get_temp::<Hsva>(id)).filter(|h| h.to_srgba_unmultiplied() == *value);
         let mut hsva = old.unwrap_or_else(|| Hsva::from_srgba_unmultiplied(*value));
         ui.spacing_mut().slider_width = 236.0;
-        if egui::color_picker::color_picker_hsva_2d(ui, &mut hsva, egui::color_picker::Alpha::OnlyBlend) {
+        if egui::color_picker::color_picker_hsva_2d(ui, &mut hsva, alpha) {
             *value = hsva.to_srgba_unmultiplied();
         }
         ui.data_mut(|d| d.insert_temp(id, hsva));

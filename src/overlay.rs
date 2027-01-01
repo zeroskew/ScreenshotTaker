@@ -2,7 +2,7 @@
 
 use crate::{
     capture::Desktop,
-    config::{Config, Destination},
+    config::{Config, Destination, Dimensions},
     doc::IRect,
     platform::Window,
     theme::{Kind, button, colors, footer},
@@ -10,7 +10,7 @@ use crate::{
     widgets::{self, Icon, line, menu_row},
 };
 use eframe::egui::{
-    self, Align2, Color32, CursorIcon, FontId, Id, Key, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, ViewportCommand,
+    self, Align2, Color32, CursorIcon, FontId, Id, Key, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, Vec2, ViewportCommand,
     pos2, vec2,
 };
 use std::{
@@ -39,6 +39,8 @@ pub struct Overlay {
     destination: Destination,
     pub mode: Mode,
     magnifier: bool,
+    color: [u8; 3],
+    dimensions: Dimensions,
     ppp: f32,
     tiles: Option<Tiles>,
     /// The part around the mouse, enlarged
@@ -72,9 +74,29 @@ fn sized(start: (i32, i32), cursor: (i32, i32), (w, h): (i32, i32), screen: (i32
     IRect::new(l, t, l + w, t + h)
 }
 
-const GREEN: Color32 = Color32::from_rgb(0, 153, 51);
 const LENS_PIXELS: i32 = 25;
 const LENS_SIZE: f32 = 200.0;
+/// Between the selection and its dimensions
+const GAP: f32 = 6.0;
+
+/// Places for the width and the height, above and left of the selection. On the other side, or else inside, when the monitor
+/// ends there. The monitors are those at the top and at the left side.
+fn beside(r: Rect, width: Vec2, height: Vec2, top: Rect, left: Rect) -> [Rect; 2] {
+    let along = |at: f32, len: f32, min: f32, max: f32| (at - len / 2.0).min(max - len).max(min);
+    let across = |from: f32, to: f32, len: f32, min: f32, max: f32| {
+        if from - GAP - len >= min {
+            from - GAP - len
+        } else if to + GAP + len <= max {
+            to + GAP
+        } else {
+            from.max(min) + GAP
+        }
+    };
+    [
+        Rect::from_min_size(pos2(along(r.center().x, width.x, top.left(), top.right()), across(r.top(), r.bottom(), width.y, top.top(), top.bottom())), width),
+        Rect::from_min_size(pos2(across(r.left(), r.right(), height.x, left.left(), left.right()), along(r.center().y, height.y, left.top(), left.bottom())), height),
+    ]
+}
 
 impl Overlay {
     pub fn new(desktop: Rc<Desktop>, cfg: &Config, mode: Mode, chosen: Option<(IRect, String)>) -> Self {
@@ -83,6 +105,8 @@ impl Overlay {
             destination: cfg.destination,
             mode,
             magnifier: cfg.show_magnifier,
+            color: cfg.selection_color,
+            dimensions: cfg.dimensions,
             ppp: 1.0,
             tiles: None,
             lens: None,
@@ -124,6 +148,19 @@ impl Overlay {
                 Some(r.intersect(b).offset(-b.l, -b.t))
             }
         }
+    }
+
+    /// The color of the selection.
+    fn tint(&self, alpha: u8) -> Color32 {
+        let [r, g, b] = self.color;
+        Color32::from_rgba_unmultiplied(r, g, b, alpha)
+    }
+
+    /// The monitor at a pixel of the picture, in points of the window.
+    fn monitor(&self, x: i32, y: i32) -> Rect {
+        let b = self.desktop.bounds;
+        let m = self.desktop.monitor_at(x + b.l, y + b.t).offset(-b.l, -b.t);
+        Rect::from_min_max(pos2(m.l as f32, m.t as f32) / self.ppp, pos2(m.r as f32, m.b as f32) / self.ppp)
     }
 
     fn choose(&mut self, ctx: &egui::Context) {
@@ -258,18 +295,32 @@ impl Overlay {
         };
         if let Some(r) = selection {
             let rect = Rect::from_min_max(to_screen(r.l as f32, r.t as f32), to_screen(r.r as f32, r.b as f32));
-            painter.rect(rect, 0.0, Color32::from_rgba_unmultiplied(0, 153, 51, 45), Stroke::new(1.0, GREEN), StrokeKind::Outside);
-            let label = |at: Pos2, align: Align2, text: String| {
-                let galley = painter.layout_no_wrap(text, FontId::proportional(15.0), Color32::WHITE);
-                let r = align.anchor_size(at, galley.size() + vec2(10.0, 4.0));
-                let r = r.translate((ui.max_rect().min - r.min).max(egui::Vec2::ZERO));
+            painter.rect(rect, 0.0, self.tint(45), Stroke::new(1.0, self.tint(255)), StrokeKind::Outside);
+            let layout = |text: String| painter.layout_no_wrap(text, FontId::proportional(15.0), Color32::WHITE);
+            let pad = vec2(10.0, 4.0);
+            let label = |r: Rect, galley| {
                 painter.rect_filled(r, 4.0, Color32::from_black_alpha(170));
-                painter.galley(r.min + vec2(5.0, 2.0), galley, Color32::WHITE);
+                painter.galley(r.min + pad / 2.0, galley, Color32::WHITE);
             };
-            if rect.width() > 110.0 && rect.height() > 40.0 {
-                label(rect.center(), Align2::CENTER_CENTER, format!("{} × {}", r.w(), r.h()));
-            } else {
-                label(rect.center_bottom() + vec2(0.0, 6.0), Align2::CENTER_TOP, format!("{} × {}", r.w(), r.h()));
+            match self.dimensions {
+                Dimensions::None => {}
+                Dimensions::Center => {
+                    let galley = layout(format!("{} × {}", r.w(), r.h()));
+                    let (at, align) = if rect.width() > 110.0 && rect.height() > 40.0 {
+                        (rect.center(), Align2::CENTER_CENTER)
+                    } else {
+                        (rect.center_bottom() + vec2(0.0, GAP), Align2::CENTER_TOP)
+                    };
+                    let place = align.anchor_size(at, galley.size() + pad);
+                    label(place.translate((ui.max_rect().min - place.min).max(Vec2::ZERO)), galley);
+                }
+                Dimensions::Sides => {
+                    let (w, h) = (layout(r.w().to_string()), layout(r.h().to_string()));
+                    let (top, left) = (self.monitor((r.l + r.r) / 2, r.t), self.monitor(r.l, (r.t + r.b) / 2));
+                    let [at_w, at_h] = beside(rect, w.size() + pad, h.size() + pad, top, left);
+                    label(at_w, w);
+                    label(at_h, h);
+                }
             }
         }
 
@@ -324,11 +375,9 @@ impl Overlay {
         let Some(tex) = &self.lens else { return };
         // On the monitor of the mouse, beside it and clear of the selection
         let b = self.desktop.bounds;
-        let ppp = self.ppp;
-        let m = self.desktop.monitor_at(cx + b.l, cy + b.t).offset(-b.l, -b.t);
-        let screen = Rect::from_min_max(pos2(m.l as f32 / ppp, m.t as f32 / ppp), pos2(m.r as f32 / ppp, m.b as f32 / ppp));
+        let screen = self.monitor(cx, cy);
         let d = 20.0 + LENS_SIZE / 2.0;
-        let place = [vec2(d, d), vec2(-d, -d), vec2(d, -d), vec2(-d, d)].map(|o| Rect::from_center_size(at + o, egui::Vec2::splat(LENS_SIZE)));
+        let place = [vec2(d, d), vec2(-d, -d), vec2(d, -d), vec2(-d, d)].map(|o| Rect::from_center_size(at + o, Vec2::splat(LENS_SIZE)));
         let fits = |r: &&Rect| screen.contains_rect(**r);
         let rect = place
             .iter()
@@ -344,12 +393,12 @@ impl Overlay {
         );
         let px = LENS_SIZE / LENS_PIXELS as f32;
         let c = rect.center();
-        let line = Stroke::new(px, Color32::from_rgba_unmultiplied(0, 153, 51, 70));
+        let line = Stroke::new(px, self.tint(70));
         for v in [vec2(1.0, 0.0), vec2(0.0, 1.0)] {
             painter.line_segment([c - v * (radius - 2.0), c - v * px / 2.0], line);
             painter.line_segment([c + v * px / 2.0, c + v * (radius - 2.0)], line);
         }
-        painter.rect_stroke(Rect::from_center_size(c, egui::Vec2::splat(px)), 0.0, Stroke::new(1.0, Color32::RED), StrokeKind::Outside);
+        painter.rect_stroke(Rect::from_center_size(c, Vec2::splat(px)), 0.0, Stroke::new(1.0, Color32::RED), StrokeKind::Outside);
         painter.circle_stroke(c, radius, Stroke::new(2.0, Color32::from_gray(60)));
         let text = format!("{}, {}", cx + b.l, cy + b.t);
         let galley = painter.layout_no_wrap(text, FontId::proportional(13.0), Color32::WHITE);
@@ -844,6 +893,35 @@ mod tests {
         h.step();
         h.step();
         assert_eq!(h.state().outcome.take().unwrap().destination, Destination::Editor);
+    }
+
+    #[test]
+    fn dimensions_stay_on_the_monitor() {
+        let screen = Rect::from_min_size(Pos2::ZERO, vec2(640.0, 400.0));
+        let (w, h) = (vec2(40.0, 20.0), vec2(30.0, 20.0));
+        let places = |l, t, r, b| beside(Rect::from_min_max(pos2(l, t), pos2(r, b)), w, h, screen, screen).map(|r| (r.min.x, r.min.y));
+        assert_eq!(places(100.0, 100.0, 300.0, 200.0), [(180.0, 74.0), (64.0, 140.0)]);
+        // No room above and at the left
+        assert_eq!(places(0.0, 0.0, 300.0, 200.0), [(130.0, 206.0), (306.0, 90.0)]);
+        // No room around it
+        assert_eq!(places(0.0, 0.0, 640.0, 400.0), [(300.0, 6.0), (6.0, 190.0)]);
+        // Tiny, in a corner
+        assert_eq!(places(636.0, 396.0, 640.0, 400.0), [(600.0, 370.0), (600.0, 380.0)]);
+    }
+
+    #[test]
+    fn selection_has_the_chosen_look() {
+        for (dimensions, name) in [(Dimensions::None, "none"), (Dimensions::Center, "center"), (Dimensions::Sides, "sides")] {
+            let mut h = harness(Destination::Clipboard, Mode::Region);
+            (h.state_mut().dimensions, h.state_mut().color) = (dimensions, [10, 108, 255]);
+            h.hover_at(pos2(80.0, 60.0));
+            h.step();
+            h.drag_at(pos2(80.0, 60.0));
+            h.step();
+            h.hover_at(pos2(330.0, 180.0));
+            h.step();
+            shot(&mut h, &format!("overlay-dimensions-{name}"));
+        }
     }
 
     #[test]

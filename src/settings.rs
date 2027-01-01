@@ -1,17 +1,18 @@
 //! The settings window.
 
 use crate::{
-    config::{Config, Destination},
+    config::{Config, Destination, Dimensions},
     output::FORMATS,
     recorder::recorder,
     theme::{Kind, button, colors, footer},
-    widgets::{Icon, combo, line, page_button, row, rows, switch},
+    widgets::{Icon, combo, line, page_button, rgb_button, row, rows, switch},
 };
 use eframe::egui::{self, RichText, Ui, ViewportCommand};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
     Capture,
+    Selection,
     Files,
     Hotkeys,
     About,
@@ -89,10 +90,6 @@ impl Settings {
             row(ui, "Play a camera sound", "", |ui, _| drop(switch(ui, &mut c.sound, "Play a camera sound")));
         });
         rows(ui, "While capturing", |ui| {
-            row(ui, "Show the magnifier", "Enlarges the pixels around the mouse. Z switches it too", |ui, _| {
-                switch(ui, &mut c.show_magnifier, "Show the magnifier");
-            });
-            line(ui);
             row(ui, "Capture the mouse pointer", "", |ui, _| drop(switch(ui, &mut c.capture_mouse, "Capture the mouse pointer")));
             line(ui);
             row(ui, "Wait before capturing", "Time to open a menu first", |ui, label| {
@@ -105,6 +102,30 @@ impl Settings {
             line(ui);
             let hint = if cfg!(windows) { "Downloads new versions, a restart or exit installs them" } else { "Downloads new versions and tells you about them" };
             row(ui, "Look for updates", hint, |ui, _| drop(switch(ui, &mut c.auto_update, "Look for updates")));
+        });
+    }
+
+    fn selection(&mut self, ui: &mut Ui) {
+        let c = &mut self.cfg;
+        rows(ui, "While selecting", |ui| {
+            row(ui, "Color", "Of the selected area", |ui, _| rgb_button(ui, &mut c.selection_color, "Selection color"));
+            line(ui);
+            row(ui, "Show dimensions", "Width and height of the selected area, in pixels", |ui, label| {
+                let name = |d| match d {
+                    Dimensions::None => "None",
+                    Dimensions::Center => "At the center",
+                    Dimensions::Sides => "At the sides",
+                };
+                combo("dimensions", name(c.dimensions)).width(170.0).show_ui(ui, |ui| {
+                    for d in [Dimensions::None, Dimensions::Center, Dimensions::Sides] {
+                        ui.selectable_value(&mut c.dimensions, d, name(d));
+                    }
+                }).response.labelled_by(label);
+            });
+            line(ui);
+            row(ui, "Show the magnifier", "Enlarges the pixels around the mouse. Z switches it too", |ui, _| {
+                switch(ui, &mut c.show_magnifier, "Show the magnifier");
+            });
         });
     }
 
@@ -184,7 +205,7 @@ impl Settings {
         self.recording = false;
         let panel = |ui: &Ui, x, y| egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::symmetric(x, y));
         egui::Panel::left("pages").resizable(false).exact_size(168.0).frame(panel(ui, 10, 14)).show(ui, |ui| {
-            for (page, icon, name) in [(Page::Capture, Icon::Camera, "Capture"), (Page::Files, Icon::Folder, "Files"), (Page::Hotkeys, Icon::Keyboard, "Hotkeys"), (Page::About, Icon::Info, "About")] {
+            for (page, icon, name) in [(Page::Capture, Icon::Camera, "Capture"), (Page::Selection, Icon::Fit, "Selection"), (Page::Files, Icon::Folder, "Files"), (Page::Hotkeys, Icon::Keyboard, "Hotkeys"), (Page::About, Icon::Info, "About")] {
                 if page_button(ui, icon, name, self.page == page).clicked() {
                     self.page = page;
                 }
@@ -213,6 +234,7 @@ impl Settings {
             // For small screens
             egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| match self.page {
                 Page::Capture => self.capture(ui),
+                Page::Selection => self.selection(ui),
                 Page::Files => self.files(ui),
                 Page::Hotkeys => self.hotkeys(ui),
                 Page::About => about(ui),
@@ -274,14 +296,14 @@ mod tests {
     fn switches_change_the_settings() {
         let mut h = harness(Config { output_dir: "shots".into(), also_copy: false, ..Default::default() });
         let old = h.state().cfg.clone();
-        for name in ["Also copy to the clipboard", "Show notifications", "Play a camera sound", "Show the magnifier", "Capture the mouse pointer", "Start at logon", "Look for updates"] {
+        for name in ["Also copy to the clipboard", "Show notifications", "Play a camera sound", "Capture the mouse pointer", "Start at logon", "Look for updates"] {
             let b = h.get_by_role_and_label(egui::Role::Switch, name);
             b.click();
             h.run_steps(3);
         }
         shot(&mut h, "settings");
         let c = &h.state().cfg;
-        assert_eq!(*c, Config { also_copy: true, notifications: false, sound: true, show_magnifier: false, capture_mouse: true, autostart: false, auto_update: false, ..old });
+        assert_eq!(*c, Config { also_copy: true, notifications: false, sound: true, capture_mouse: true, autostart: false, auto_update: false, ..old });
         crate::theme::set_colors(&h.ctx.clone(), crate::theme::light(egui::Color32::from_rgb(61, 174, 233)));
         h.run_steps(3);
         shot(&mut h, "settings-light");
@@ -292,6 +314,28 @@ mod tests {
         h.run_steps(3);
         h.get_by_label("Screenshot Taker is brought to you by Dima Polyakov");
         shot(&mut h, "settings-about");
+    }
+
+    #[test]
+    fn selection_page_changes_the_settings() {
+        let mut h = harness(Config { output_dir: "shots".into(), ..Default::default() });
+        let old = h.state().cfg.clone();
+        h.get_by_label("Selection").click();
+        h.run_steps(3);
+        // Looking at the page changes nothing
+        assert_eq!(h.state().cfg, old);
+        h.get_by_role_and_label(egui::Role::Switch, "Show the magnifier").click();
+        h.run_steps(3);
+        h.get_by_role_and_label(egui::Role::ComboBox, "Show dimensions").click();
+        h.run_steps(3);
+        h.get_by_label("At the sides").click();
+        h.run_steps(3);
+        h.get_by_label("Selection color").click();
+        h.run_steps(3);
+        shot(&mut h, "settings-selection");
+        h.get_by_label("Color 0a6cff").click();
+        h.run_steps(3);
+        assert_eq!(h.state().cfg, Config { show_magnifier: false, dimensions: Dimensions::Sides, selection_color: [10, 108, 255], ..old });
     }
 
     #[test]
