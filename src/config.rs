@@ -50,6 +50,17 @@ pub enum Theme {
     Sky,
     Lavender,
     Blossom,
+    Black,
+    Midnight,
+    Abyss,
+    Pine,
+    Eclipse,
+    Crimson,
+    Plum,
+    Moss,
+    Espresso,
+    Amber,
+    Lagoon,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -64,27 +64,23 @@ pub fn text_on(c: Color32) -> Color32 {
 }
 
 impl Theme {
-    /// The themes to choose from. Only Linux tells its colors.
-    pub const ALL: &[Theme] = &[
+    /// The themes to choose from, in groups with a title. Only Linux tells its colors.
+    pub const GROUPS: &[(&str, &[Theme])] = &[
         #[cfg(target_os = "linux")]
-        Theme::System,
-        Theme::Dark,
-        Theme::Light,
-        Theme::Ocean,
-        Theme::Forest,
-        Theme::Violet,
-        Theme::Ember,
-        Theme::Teal,
-        Theme::Berry,
-        Theme::Olive,
-        Theme::Coffee,
-        Theme::Neon,
-        Theme::Sand,
-        Theme::Mint,
-        Theme::Sky,
-        Theme::Lavender,
-        Theme::Blossom,
+        ("Like the desktop", &[Theme::System]),
+        ("Dark themes", &[Theme::Dark, Theme::Ocean, Theme::Forest, Theme::Violet, Theme::Ember, Theme::Teal, Theme::Berry, Theme::Olive, Theme::Coffee]),
+        ("Darker themes", &[
+            Theme::Black, Theme::Midnight, Theme::Abyss, Theme::Pine, Theme::Eclipse, Theme::Crimson, Theme::Plum, Theme::Moss, Theme::Espresso,
+            Theme::Neon, Theme::Amber, Theme::Lagoon,
+        ]),
+        ("Light themes", &[Theme::Light, Theme::Sand, Theme::Mint, Theme::Sky, Theme::Lavender, Theme::Blossom]),
     ];
+
+    /// All with the same colors on each computer.
+    #[cfg(test)]
+    pub fn fixed() -> impl Iterator<Item = Theme> {
+        Self::GROUPS.iter().flat_map(|g| g.1).copied().filter(|t| *t != Theme::System)
+    }
 
     pub fn name(self) -> &'static str {
         match self {
@@ -105,6 +101,17 @@ impl Theme {
             Theme::Sky => "Sky",
             Theme::Lavender => "Lavender",
             Theme::Blossom => "Blossom",
+            Theme::Black => "Black",
+            Theme::Midnight => "Midnight",
+            Theme::Abyss => "Abyss",
+            Theme::Pine => "Pine",
+            Theme::Eclipse => "Eclipse",
+            Theme::Crimson => "Crimson",
+            Theme::Plum => "Plum",
+            Theme::Moss => "Moss",
+            Theme::Espresso => "Espresso",
+            Theme::Amber => "Amber",
+            Theme::Lagoon => "Lagoon",
         }
     }
 
@@ -131,6 +138,17 @@ impl Theme {
             Theme::Sky => desktop::tinted(rgb(214, 234, 252), rgb(24, 108, 200), rgb(122, 190, 250)),
             Theme::Lavender => desktop::tinted(rgb(232, 224, 252), rgb(112, 72, 204), rgb(188, 166, 248)),
             Theme::Blossom => desktop::tinted(rgb(254, 224, 234), rgb(200, 48, 108), rgb(250, 160, 190)),
+            Theme::Black => desktop::tinted(rgb(8, 8, 9), rgb(92, 104, 120), rgb(0, 0, 0)),
+            Theme::Midnight => desktop::tinted(rgb(8, 16, 34), rgb(52, 112, 224), rgb(14, 44, 104)),
+            Theme::Abyss => desktop::tinted(rgb(5, 24, 28), rgb(16, 132, 144), rgb(6, 62, 70)),
+            Theme::Pine => desktop::tinted(rgb(7, 24, 16), rgb(30, 134, 84), rgb(10, 64, 40)),
+            Theme::Eclipse => desktop::tinted(rgb(20, 12, 38), rgb(132, 82, 226), rgb(62, 30, 124)),
+            Theme::Crimson => desktop::tinted(rgb(32, 8, 12), rgb(208, 40, 60), rgb(116, 14, 30)),
+            Theme::Plum => desktop::tinted(rgb(32, 8, 26), rgb(200, 52, 138), rgb(104, 16, 76)),
+            Theme::Moss => desktop::tinted(rgb(21, 24, 8), rgb(118, 132, 34), rgb(60, 68, 14)),
+            Theme::Espresso => desktop::tinted(rgb(25, 17, 12), rgb(164, 108, 62), rgb(78, 48, 26)),
+            Theme::Amber => desktop::tinted(rgb(18, 14, 8), rgb(255, 176, 32), rgb(255, 176, 32)),
+            Theme::Lagoon => desktop::tinted(rgb(8, 15, 19), rgb(50, 214, 236), rgb(50, 214, 236)),
         }
     }
 }
@@ -485,7 +503,7 @@ mod tests {
 
     #[test]
     fn every_theme_is_readable() {
-        for t in Theme::ALL.iter().filter(|t| **t != Theme::System) {
+        for t in Theme::fixed() {
             let p = t.palette();
             for (what, text, back, least) in [
                 ("text", p.text, p.panel, 7.0),

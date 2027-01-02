@@ -203,23 +203,25 @@ impl Settings {
     }
 
     fn appearance(&mut self, ui: &mut Ui) {
-        rows(ui, "Theme", |ui| {
-            ui.add_space(6.0);
-            ui.spacing_mut().item_spacing = egui::vec2(8.0, 10.0);
-            let width = (ui.available_width() - 24.0) / 4.0;
-            for themes in Theme::ALL.chunks(4) {
-                ui.horizontal(|ui| {
-                    for &t in themes {
-                        if theme_button(ui, t, width, self.cfg.theme == t).clicked() {
-                            self.cfg.theme = t;
-                            // This window shows how it looks
-                            crate::theme::set_theme(ui.ctx(), t);
+        for (title, themes) in Theme::GROUPS {
+            rows(ui, title, |ui| {
+                ui.add_space(6.0);
+                ui.spacing_mut().item_spacing = egui::vec2(8.0, 10.0);
+                let width = (ui.available_width() - 24.0) / 4.0;
+                for themes in themes.chunks(4) {
+                    ui.horizontal(|ui| {
+                        for &t in themes {
+                            if theme_button(ui, t, width, self.cfg.theme == t).clicked() {
+                                self.cfg.theme = t;
+                                // This window shows how it looks
+                                crate::theme::set_theme(ui.ctx(), t);
+                            }
                         }
-                    }
-                });
-            }
-            ui.add_space(6.0);
-        });
+                    });
+                }
+                ui.add_space(6.0);
+            });
+        }
         let hint = "Open editors change when you go back to them.";
         ui.label(RichText::new(hint).size(12.0).color(colors(ui.ctx()).muted));
     }
@@ -368,8 +370,10 @@ mod tests {
         let old = h.state().cfg.clone();
         h.get_by_label("Appearance").click();
         h.run_steps(3);
-        for &t in Theme::ALL.iter().filter(|t| **t != Theme::System) {
-            h.get_by_label(t.name()).click();
+        for t in Theme::fixed() {
+            h.get_by_role_and_label(egui::Role::RadioButton, t.name()).scroll_to_me();
+            h.run_steps(20);
+            h.get_by_role_and_label(egui::Role::RadioButton, t.name()).click();
             h.run_steps(3);
             assert_eq!(h.state().cfg, Config { theme: t, ..old.clone() });
             assert_eq!(colors(&h.ctx), t.palette());

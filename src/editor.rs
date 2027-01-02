@@ -1823,7 +1823,7 @@ mod tests {
     fn pictures_of_the_themes() {
         let mut h = harness();
         h.state_mut().doc = crate::render::tests::demo();
-        for &t in crate::config::Theme::ALL.iter().filter(|t| **t != crate::config::Theme::System) {
+        for t in crate::config::Theme::fixed() {
             theme::set_theme(&h.ctx.clone(), t);
             h.step();
             h.step();
