@@ -205,9 +205,9 @@ impl Settings {
     fn appearance(&mut self, ui: &mut Ui) {
         rows(ui, "Theme", |ui| {
             ui.add_space(6.0);
-            ui.spacing_mut().item_spacing = egui::vec2(12.0, 12.0);
-            let width = (ui.available_width() - 24.0) / 3.0;
-            for themes in Theme::ALL.chunks(3) {
+            ui.spacing_mut().item_spacing = egui::vec2(8.0, 10.0);
+            let width = (ui.available_width() - 24.0) / 4.0;
+            for themes in Theme::ALL.chunks(4) {
                 ui.horizontal(|ui| {
                     for &t in themes {
                         if theme_button(ui, t, width, self.cfg.theme == t).clicked() {

@@ -40,7 +40,16 @@ pub enum Theme {
     Forest,
     Violet,
     Ember,
+    Teal,
+    Berry,
+    Olive,
+    Coffee,
+    Neon,
     Sand,
+    Mint,
+    Sky,
+    Lavender,
+    Blossom,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -74,7 +74,16 @@ impl Theme {
         Theme::Forest,
         Theme::Violet,
         Theme::Ember,
+        Theme::Teal,
+        Theme::Berry,
+        Theme::Olive,
+        Theme::Coffee,
+        Theme::Neon,
         Theme::Sand,
+        Theme::Mint,
+        Theme::Sky,
+        Theme::Lavender,
+        Theme::Blossom,
     ];
 
     pub fn name(self) -> &'static str {
@@ -87,6 +96,15 @@ impl Theme {
             Theme::Violet => "Violet",
             Theme::Ember => "Ember",
             Theme::Sand => "Sand",
+            Theme::Teal => "Teal",
+            Theme::Berry => "Berry",
+            Theme::Olive => "Olive",
+            Theme::Coffee => "Coffee",
+            Theme::Neon => "Neon",
+            Theme::Mint => "Mint",
+            Theme::Sky => "Sky",
+            Theme::Lavender => "Lavender",
+            Theme::Blossom => "Blossom",
         }
     }
 
@@ -104,6 +122,15 @@ impl Theme {
             Theme::Violet => desktop::tinted(rgb(46, 32, 76), rgb(145, 92, 240), rgb(106, 58, 196)),
             Theme::Ember => desktop::tinted(rgb(70, 31, 27), rgb(218, 84, 48), rgb(178, 56, 30)),
             Theme::Sand => desktop::tinted(rgb(250, 236, 208), rgb(178, 96, 16), rgb(240, 178, 72)),
+            Theme::Teal => desktop::tinted(rgb(10, 54, 60), rgb(18, 146, 156), rgb(10, 112, 122)),
+            Theme::Berry => desktop::tinted(rgb(68, 22, 52), rgb(222, 62, 148), rgb(176, 32, 108)),
+            Theme::Olive => desktop::tinted(rgb(48, 52, 20), rgb(132, 146, 36), rgb(98, 110, 22)),
+            Theme::Coffee => desktop::tinted(rgb(56, 42, 32), rgb(176, 120, 72), rgb(126, 82, 46)),
+            Theme::Neon => desktop::tinted(rgb(14, 14, 18), rgb(190, 242, 40), rgb(190, 242, 40)),
+            Theme::Mint => desktop::tinted(rgb(214, 244, 228), rgb(14, 128, 88), rgb(110, 214, 166)),
+            Theme::Sky => desktop::tinted(rgb(214, 234, 252), rgb(24, 108, 200), rgb(122, 190, 250)),
+            Theme::Lavender => desktop::tinted(rgb(232, 224, 252), rgb(112, 72, 204), rgb(188, 166, 248)),
+            Theme::Blossom => desktop::tinted(rgb(254, 224, 234), rgb(200, 48, 108), rgb(250, 160, 190)),
         }
     }
 }
