@@ -26,9 +26,27 @@ pub enum Dimensions {
     Sides,
 }
 
+/// The colors of the windows, see theme.rs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    /// Like the desktop, where it tells its colors
+    #[cfg_attr(target_os = "linux", default)]
+    System,
+    #[cfg_attr(not(target_os = "linux"), default)]
+    Dark,
+    Light,
+    Ocean,
+    Forest,
+    Violet,
+    Ember,
+    Sand,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    pub theme: Theme,
     pub hotkey_region: String,
     pub hotkey_window: String,
     pub hotkey_fullscreen: String,
@@ -64,6 +82,7 @@ impl Default for Config {
             .and_then(|d| d.picture_dir().map(PathBuf::from).or_else(|| Some(d.home_dir().into())))
             .unwrap_or_default();
         Self {
+            theme: Theme::default(),
             hotkey_region: "Ctrl+PrintScreen".into(),
             hotkey_window: String::new(),
             hotkey_fullscreen: String::new(),
@@ -178,7 +197,7 @@ mod tests {
 
     #[test]
     fn settings_survive_a_round_trip() {
-        let c = Config { destination: Destination::SaveAs, delay_ms: 5, selection_color: [1, 2, 3], dimensions: Dimensions::Sides, ..Default::default() };
+        let c = Config { destination: Destination::SaveAs, delay_ms: 5, selection_color: [1, 2, 3], dimensions: Dimensions::Sides, theme: Theme::Ocean, ..Default::default() };
         assert_eq!(toml::from_str::<Config>(&toml::to_string_pretty(&c).unwrap()).unwrap(), c);
         let mut s = State { last_region: Some(IRect::new(-5, 0, 10, 20)), ..Default::default() };
         s.set_style(Tool::Arrow, Style { thickness: 7.0, ..Default::default() });

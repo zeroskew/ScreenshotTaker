@@ -1820,6 +1820,19 @@ mod tests {
     }
 
     #[test]
+    fn pictures_of_the_themes() {
+        let mut h = harness();
+        h.state_mut().doc = crate::render::tests::demo();
+        for &t in crate::config::Theme::ALL.iter().filter(|t| **t != crate::config::Theme::System) {
+            theme::set_theme(&h.ctx.clone(), t);
+            h.step();
+            h.step();
+            assert_eq!(theme::colors(&h.ctx), t.palette());
+            shot(&mut h, &format!("editor-{}", t.name()));
+        }
+    }
+
+    #[test]
     fn closing_asks_about_unsaved_changes() {
         let mut h = harness();
         key(&mut h, Modifiers::NONE, Key::A);

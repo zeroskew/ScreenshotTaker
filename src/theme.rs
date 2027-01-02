@@ -1,5 +1,6 @@
 //! The look of all windows: colors, font, spacing, and the parts of dialogs.
 
+use crate::config::Theme;
 use eframe::egui::{
     self, Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Frame, Id, Margin, ModalResponse, Response,
     RichText, Shadow, Stroke, TextStyle, Ui, vec2,
@@ -28,6 +29,10 @@ pub struct Palette {
     pub accent_hover: Color32,
     pub on_accent: Color32,
     pub danger: Color32,
+    /// The title bar of the windows
+    pub title: Color32,
+    /// The outline of the windows
+    pub edge: Color32,
 }
 
 const GREEN: Color32 = Color32::from_rgb(24, 138, 101);
@@ -49,19 +54,71 @@ pub const DARK: Palette = Palette {
     accent_hover: Color32::from_rgb(31, 163, 120),
     on_accent: Color32::WHITE,
     danger: Color32::from_rgb(240, 128, 120),
+    title: Color32::from_rgb(32, 35, 39),
+    edge: GREEN,
 };
 
-#[cfg(any(test, target_os = "linux"))]
+/// Black or white, whatever is easier to read on this color.
+pub fn text_on(c: Color32) -> Color32 {
+    if desktop::brightness(c) > 0.65 { Color32::BLACK } else { Color32::WHITE }
+}
+
+impl Theme {
+    /// The themes to choose from. Only Linux tells its colors.
+    pub const ALL: &[Theme] = &[
+        #[cfg(target_os = "linux")]
+        Theme::System,
+        Theme::Dark,
+        Theme::Light,
+        Theme::Ocean,
+        Theme::Forest,
+        Theme::Violet,
+        Theme::Ember,
+        Theme::Sand,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Theme::System => "Desktop",
+            Theme::Dark => "Dark",
+            Theme::Light => "Light",
+            Theme::Ocean => "Ocean",
+            Theme::Forest => "Forest",
+            Theme::Violet => "Violet",
+            Theme::Ember => "Ember",
+            Theme::Sand => "Sand",
+        }
+    }
+
+    pub fn palette(self) -> Palette {
+        let rgb = Color32::from_rgb;
+        match self {
+            #[cfg(target_os = "linux")]
+            Theme::System => system::palette(),
+            #[cfg(not(target_os = "linux"))]
+            Theme::System => DARK,
+            Theme::Dark => DARK,
+            Theme::Light => desktop::light(GREEN),
+            Theme::Ocean => desktop::tinted(rgb(19, 42, 72), rgb(45, 125, 235), rgb(22, 92, 190)),
+            Theme::Forest => desktop::tinted(rgb(18, 52, 39), rgb(34, 150, 98), rgb(20, 116, 74)),
+            Theme::Violet => desktop::tinted(rgb(46, 32, 76), rgb(145, 92, 240), rgb(106, 58, 196)),
+            Theme::Ember => desktop::tinted(rgb(70, 31, 27), rgb(218, 84, 48), rgb(178, 56, 30)),
+            Theme::Sand => desktop::tinted(rgb(250, 236, 208), rgb(178, 96, 16), rgb(240, 178, 72)),
+        }
+    }
+}
+
+/// Makes palettes from a few colors.
 mod desktop {
     use super::*;
 
     /// `t` of `b` in `a`.
-    fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
+    pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
         let m = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * t).round() as u8;
         Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
     }
 
-    fn brightness(c: Color32) -> f32 {
+    pub fn brightness(c: Color32) -> f32 {
         (c.r() as f32 * 0.299 + c.g() as f32 * 0.587 + c.b() as f32 * 0.114) / 255.0
     }
 
@@ -70,7 +127,7 @@ mod desktop {
         let dark = brightness(window) < 0.5;
         let (strong, on_accent) = (
             if dark { Color32::WHITE } else { Color32::BLACK },
-            if brightness(accent) > 0.65 { Color32::BLACK } else { Color32::WHITE },
+            text_on(accent),
         );
         Palette {
             dark,
@@ -89,6 +146,8 @@ mod desktop {
             accent_hover: mix(accent, strong, 0.14),
             on_accent,
             danger: if dark { DARK.danger } else { Color32::from_rgb(190, 40, 35) },
+            title: window,
+            edge: accent,
         }
     }
 
@@ -96,9 +155,21 @@ mod desktop {
         palette(Color32::from_rgb(243, 244, 245), Color32::WHITE, Color32::from_rgb(250, 250, 251), Color32::from_rgb(35, 38, 41), accent)
     }
 
+    /// All parts have the color of the window, so it stands out from other programs.
+    pub fn tinted(window: Color32, accent: Color32, title: Color32) -> Palette {
+        let (field, text) = if brightness(window) < 0.5 {
+            (mix(window, Color32::BLACK, 0.3), mix(window, Color32::WHITE, 0.9))
+        } else {
+            (mix(window, Color32::WHITE, 0.7), mix(window, Color32::BLACK, 0.85))
+        };
+        Palette { title, ..palette(window, field, mix(window, text, 0.05), text, accent) }
+    }
+
     /// Settings files of KDE, the most important first.
+    #[cfg(any(test, target_os = "linux"))]
     pub struct Kde(pub Vec<String>);
 
+    #[cfg(any(test, target_os = "linux"))]
     impl Kde {
         pub fn get(&self, group: &str, key: &str) -> Option<&str> {
             self.0.iter().find_map(|file| {
@@ -206,6 +277,9 @@ mod system {
                 while changes.next().await.is_some() {
                     // Many come at once, and KDE writes its file meanwhile
                     std::thread::sleep(std::time::Duration::from_millis(150));
+                    if theme(&ctx) != Theme::System {
+                        continue;
+                    }
                     let p = palette();
                     if p != colors(&ctx) {
                         set_colors(&ctx, p);
@@ -220,6 +294,17 @@ mod system {
 /// The colors in use.
 pub fn colors(ctx: &Context) -> Palette {
     ctx.data(|d| d.get_temp(Id::unique("palette"))).unwrap_or(DARK)
+}
+
+/// The theme in use.
+pub fn theme(ctx: &Context) -> Theme {
+    ctx.data(|d| d.get_temp(Id::unique("theme"))).unwrap_or_default()
+}
+
+pub fn set_theme(ctx: &Context, t: Theme) {
+    ctx.data_mut(|d| d.insert_temp(Id::unique("theme"), t));
+    set_colors(ctx, t.palette());
+    ctx.request_repaint();
 }
 
 /// The font of the system when there is one, else the one of egui.
@@ -242,13 +327,10 @@ pub fn apply(ctx: &Context) {
     // The real windows get this from eframe
     #[cfg(test)]
     ctx.add_font_provider(Arc::new(egui_system_font_provider::SystemFontProvider::new()));
+    // Tests don't depend on the settings of who runs them
+    set_theme(ctx, if cfg!(test) { Theme::default() } else { crate::config::Config::load().theme });
     #[cfg(target_os = "linux")]
-    {
-        set_colors(ctx, system::palette());
-        system::follow(ctx.clone());
-    }
-    #[cfg(not(target_os = "linux"))]
-    set_colors(ctx, DARK);
+    system::follow(ctx.clone());
 }
 
 pub fn set_colors(ctx: &Context, p: Palette) {
@@ -299,11 +381,8 @@ pub fn set_colors(ctx: &Context, p: Palette) {
             state.expansion = 0.0;
         }
         // Checkboxes and the rails of sliders are small, they need more contrast
-        (w.inactive.bg_fill, w.hovered.bg_fill) = if p.dark {
-            (Color32::from_rgb(88, 96, 105), Color32::from_rgb(104, 113, 123))
-        } else {
-            (Color32::from_rgb(200, 205, 210), Color32::from_rgb(184, 190, 196))
-        };
+        let (normal, hovered) = if p.dark { (0.3, 0.38) } else { (0.2, 0.28) };
+        (w.inactive.bg_fill, w.hovered.bg_fill) = (desktop::mix(p.panel, p.text, normal), desktop::mix(p.panel, p.text, hovered));
         w.hovered.fg_stroke.color = p.strong;
         w.active.fg_stroke.color = p.strong;
     });
@@ -362,4 +441,37 @@ pub fn dialog<R>(ctx: &Context, id: &'static str, title: &str, text: &str, conte
 /// The row of buttons at the end of a dialog, from right to left.
 pub fn footer<R>(ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> R {
     ui.allocate_ui_with_layout(vec2(ui.available_width(), 32.0), egui::Layout::right_to_left(egui::Align::Center), content).inner
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn contrast(a: Color32, b: Color32) -> f32 {
+        let light = |c: Color32| {
+            let part = |v: u8| ((v as f32 / 255.0 + 0.055) / 1.055).powf(2.4);
+            part(c.r()) * 0.2126 + part(c.g()) * 0.7152 + part(c.b()) * 0.0722 + 0.05
+        };
+        let (a, b) = (light(a), light(b));
+        a.max(b) / a.min(b)
+    }
+
+    #[test]
+    fn every_theme_is_readable() {
+        for t in Theme::ALL.iter().filter(|t| **t != Theme::System) {
+            let p = t.palette();
+            for (what, text, back, least) in [
+                ("text", p.text, p.panel, 7.0),
+                ("text of a card", p.text, p.raised, 7.0),
+                ("text of a button", p.text, p.hover, 4.5),
+                ("hint", p.muted, p.raised, 4.0),
+                ("danger", p.danger, p.raised, 4.0),
+                ("main button", p.on_accent, p.accent, 3.0),
+                ("title bar", text_on(p.title), p.title, 4.5),
+            ] {
+                let c = contrast(text, back);
+                assert!(c >= least, "{}: {what} has a contrast of {c:.1}", t.name());
+            }
+        }
+    }
 }

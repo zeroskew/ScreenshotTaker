@@ -32,6 +32,9 @@ Press the right mouse button while you hold the left one to type the exact size,
 
 The settings can change the color of the selection, and show its dimensions at the center, at the sides or not at all.
 
+"Appearance" in the settings has themes, which make the windows easy to tell from other programs. On Windows 11 they also color
+the title bar and the outline of the windows.
+
 Every capture also works as a command, see `ScreenshotTaker help`. Settings are in the settings window, or in
 `%APPDATA%\ScreenshotTaker\config\config.toml` (Linux: `~/.config/screenshottaker/config.toml`).
 
@@ -54,7 +57,7 @@ Screenshot Taker asks GitHub for a new version a minute after it starts and then
 - X11: Screenshot Taker listens to the hotkeys itself, like on Windows.
 - It captures the monitor with the mouse. Wayland doesn't tell programs where windows are, so capturing a window is done by
   KDE and isn't possible on other desktops with Wayland.
-- The colors and the font follow the desktop.
+- The font follows the desktop, and so do the colors with the theme "Desktop".
 
 ## Code
 

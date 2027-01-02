@@ -665,6 +665,12 @@ pub fn run(place: Pos2, wait: impl FnOnce() -> anyhow::Result<Option<Job>> + Sen
         std::thread::spawn(move || {
             let job = wait();
             let bounds = job.as_ref().ok().and_then(|j| j.as_ref()).filter(|j| !j.direct).map(|j| j.desktop.bounds);
+            // The settings may have changed while it waited
+            if let Ok(Some(j)) = &job
+                && j.cfg.theme != crate::theme::theme(&ctx)
+            {
+                crate::theme::set_theme(&ctx, j.cfg.theme);
+            }
             let _ = send.send(job);
             if let (Some(w), Some(b)) = (window, bounds) {
                 crate::platform::cover(w, b);

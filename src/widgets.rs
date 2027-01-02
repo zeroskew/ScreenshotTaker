@@ -1,6 +1,10 @@
 //! The controls of the windows: icons, switches, color buttons, rows of settings.
 
-use crate::{doc::Rgba, theme::colors};
+use crate::{
+    config::Theme,
+    doc::Rgba,
+    theme::{colors, text_on},
+};
 use eframe::egui::{
     self, Align, Align2, Color32, ComboBox, FontId, Id, Layout, Painter, Pos2, Rect, Response, RichText, Sense, Shape, Stroke, StrokeKind,
     Ui, Vec2, WidgetInfo, ecolor::Hsva, pos2, vec2,
@@ -19,6 +23,7 @@ pub enum Icon {
     Folder,
     Keyboard,
     Info,
+    Contrast,
     Plus,
     Minus,
     Fit,
@@ -51,6 +56,12 @@ pub fn icon(p: &Painter, r: Rect, icon: Icon, color: Color32) {
             p.circle_stroke(at(8.0, 8.0), r.width() / 16.0 * 6.5, line);
             p.circle_filled(at(8.0, 5.0), r.width() / 16.0, color);
             open(&[(8.0, 7.3), (8.0, 11.5)]);
+        }
+        Icon::Contrast => {
+            let radius = r.width() / 16.0 * 6.5;
+            p.circle_stroke(at(8.0, 8.0), radius, line);
+            let half = (0..=16).map(|i| at(8.0, 8.0) + Vec2::angled(std::f32::consts::PI * (i as f32 / 16.0 - 0.5)) * radius).collect();
+            p.add(Shape::convex_polygon(half, color, Stroke::NONE));
         }
         Icon::Save | Icon::SaveAs => {
             closed(&[(1.5, 1.5), (11.5, 1.5), (14.5, 4.5), (14.5, 14.5), (1.5, 14.5)]);
@@ -443,6 +454,38 @@ pub fn page_button(ui: &mut Ui, i: Icon, name: &str, selected: bool) -> Response
     icon(ui.painter(), Rect::from_center_size(pos2(rect.left() + 20.0, rect.center().y), Vec2::splat(16.0)), i, if selected { c.accent } else { color });
     ui.painter().text(pos2(rect.left() + 38.0, rect.center().y), Align2::LEFT_CENTER, name, FontId::proportional(14.0), color);
     focus_ring(ui, &r, rect, 6.0);
+    r
+}
+
+/// A theme to choose: a small window in its colors above its name.
+pub fn theme_button(ui: &mut Ui, theme: Theme, width: f32, selected: bool) -> Response {
+    let c = colors(ui.ctx());
+    // Asking the desktop takes too long for each picture
+    let id = Id::unique("colors of a theme").with(theme.name());
+    let t = ui.data(|d| d.get_temp(id)).unwrap_or_else(|| theme.palette());
+    ui.data_mut(|d| d.insert_temp(id, t));
+    let (rect, r) = ui.allocate_exact_size(vec2(width, 104.0), Sense::click());
+    r.widget_info(|| WidgetInfo::selected(egui::Role::RadioButton, true, selected, theme.name()));
+    let p = ui.painter();
+    if selected || r.hovered() {
+        p.rect(rect, 8.0, c.button, Stroke::new(2.0, if selected { c.accent } else { c.line }), StrokeKind::Inside);
+    }
+    let window = Rect::from_min_max(rect.min + Vec2::splat(8.0), rect.max - vec2(8.0, 28.0));
+    let part = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(window.min + vec2(x, y), vec2(w, h));
+    p.rect_filled(window, 4.0, t.panel);
+    p.rect_filled(part(0.0, 0.0, window.width(), 14.0), egui::CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 }, t.title);
+    p.rect_filled(part(6.0, 6.0, 30.0, 2.0), 1.0, text_on(t.title));
+    p.rect_filled(part(20.0, 22.0, window.width() - 26.0, window.height() - 28.0), 2.0, t.canvas);
+    p.rect_filled(part(6.0, 22.0, 8.0, 8.0), 2.0, t.accent);
+    for y in [34.0, 46.0] {
+        p.rect_filled(part(6.0, y, 8.0, 8.0), 2.0, t.button);
+    }
+    p.rect_filled(part(27.0, 30.0, 40.0, 3.0), 1.5, t.text);
+    p.rect_filled(part(27.0, 38.0, 26.0, 3.0), 1.5, t.muted);
+    p.rect_stroke(window, 4.0, Stroke::new(1.0, t.edge), StrokeKind::Inside);
+    let name = pos2(rect.center().x, rect.bottom() - 15.0);
+    p.text(name, Align2::CENTER_CENTER, theme.name(), FontId::proportional(14.0), if selected { c.strong } else { c.text });
+    focus_ring(ui, &r, rect, 8.0);
     r
 }
 

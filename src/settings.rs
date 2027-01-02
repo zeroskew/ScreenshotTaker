@@ -1,11 +1,11 @@
 //! The settings window.
 
 use crate::{
-    config::{Config, Destination, Dimensions},
+    config::{Config, Destination, Dimensions, Theme},
     output::FORMATS,
     recorder::recorder,
     theme::{Kind, button, colors, footer},
-    widgets::{Icon, combo, line, page_button, rgb_button, row, rows, switch},
+    widgets::{Icon, combo, line, page_button, rgb_button, row, rows, switch, theme_button},
 };
 use eframe::egui::{self, RichText, Ui, ViewportCommand};
 
@@ -15,6 +15,7 @@ enum Page {
     Selection,
     Files,
     Hotkeys,
+    Appearance,
     About,
 }
 
@@ -201,11 +202,33 @@ impl Settings {
         ui.label(RichText::new("Click a field and press the keys, like PrintScreen or Ctrl+Shift+F9. Backspace removes the hotkey.").size(12.0).color(colors(ui.ctx()).muted));
     }
 
+    fn appearance(&mut self, ui: &mut Ui) {
+        rows(ui, "Theme", |ui| {
+            ui.add_space(6.0);
+            ui.spacing_mut().item_spacing = egui::vec2(12.0, 12.0);
+            let width = (ui.available_width() - 24.0) / 3.0;
+            for themes in Theme::ALL.chunks(3) {
+                ui.horizontal(|ui| {
+                    for &t in themes {
+                        if theme_button(ui, t, width, self.cfg.theme == t).clicked() {
+                            self.cfg.theme = t;
+                            // This window shows how it looks
+                            crate::theme::set_theme(ui.ctx(), t);
+                        }
+                    }
+                });
+            }
+            ui.add_space(6.0);
+        });
+        let hint = "Open editors change when you go back to them.";
+        ui.label(RichText::new(hint).size(12.0).color(colors(ui.ctx()).muted));
+    }
+
     pub fn ui(&mut self, ui: &mut Ui) {
         self.recording = false;
         let panel = |ui: &Ui, x, y| egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::symmetric(x, y));
         egui::Panel::left("pages").resizable(false).exact_size(168.0).frame(panel(ui, 10, 14)).show(ui, |ui| {
-            for (page, icon, name) in [(Page::Capture, Icon::Camera, "Capture"), (Page::Selection, Icon::Fit, "Selection"), (Page::Files, Icon::Folder, "Files"), (Page::Hotkeys, Icon::Keyboard, "Hotkeys"), (Page::About, Icon::Info, "About")] {
+            for (page, icon, name) in [(Page::Capture, Icon::Camera, "Capture"), (Page::Selection, Icon::Fit, "Selection"), (Page::Files, Icon::Folder, "Files"), (Page::Hotkeys, Icon::Keyboard, "Hotkeys"), (Page::Appearance, Icon::Contrast, "Appearance"), (Page::About, Icon::Info, "About")] {
                 if page_button(ui, icon, name, self.page == page).clicked() {
                     self.page = page;
                 }
@@ -237,6 +260,7 @@ impl Settings {
                 Page::Selection => self.selection(ui),
                 Page::Files => self.files(ui),
                 Page::Hotkeys => self.hotkeys(ui),
+                Page::Appearance => self.appearance(ui),
                 Page::About => about(ui),
             });
         });
@@ -336,6 +360,21 @@ mod tests {
         h.get_by_label("Color 0a6cff").click();
         h.run_steps(3);
         assert_eq!(h.state().cfg, Config { show_magnifier: false, dimensions: Dimensions::Sides, selection_color: [10, 108, 255], ..old });
+    }
+
+    #[test]
+    fn appearance_page_changes_the_theme() {
+        let mut h = harness(Config { output_dir: "shots".into(), ..Default::default() });
+        let old = h.state().cfg.clone();
+        h.get_by_label("Appearance").click();
+        h.run_steps(3);
+        for &t in Theme::ALL.iter().filter(|t| **t != Theme::System) {
+            h.get_by_label(t.name()).click();
+            h.run_steps(3);
+            assert_eq!(h.state().cfg, Config { theme: t, ..old.clone() });
+            assert_eq!(colors(&h.ctx), t.palette());
+            shot(&mut h, &format!("settings-theme-{}", t.name()));
+        }
     }
 
     #[test]

@@ -9,7 +9,9 @@ mod imp {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows_sys::Win32::{
         Foundation::{CloseHandle, ERROR_CANCELLED, HWND, POINT},
-        Graphics::Dwm::{DWMWA_CLOAK, DWMWA_TRANSITIONS_FORCEDISABLED, DwmFlush, DwmSetWindowAttribute},
+        Graphics::Dwm::{
+            DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_CLOAK, DWMWA_TEXT_COLOR, DWMWA_TRANSITIONS_FORCEDISABLED, DwmFlush, DwmSetWindowAttribute,
+        },
         Graphics::Gdi::{
             BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject, GdiFlush,
             GetObjectW, SelectObject,
@@ -62,8 +64,18 @@ mod imp {
     }
 
     fn set(hwnd: HWND, attribute: i32, on: bool) {
-        let on = on as i32;
-        unsafe { DwmSetWindowAttribute(hwnd, attribute as u32, (&raw const on).cast(), 4) };
+        set_value(hwnd, attribute, on as u32);
+    }
+
+    fn set_value(hwnd: HWND, attribute: i32, value: u32) {
+        unsafe { DwmSetWindowAttribute(hwnd, attribute as u32, (&raw const value).cast(), 4) };
+    }
+
+    /// Color the title bar, its text and the outline of the window, each as red, green, blue. Windows 10 can't, there nothing changes.
+    pub fn color_frame(w: Window, title: [u8; 3], text: [u8; 3], edge: [u8; 3]) {
+        for (attribute, [r, g, b]) in [(DWMWA_CAPTION_COLOR, title), (DWMWA_TEXT_COLOR, text), (DWMWA_BORDER_COLOR, edge)] {
+            set_value(w.0 as _, attribute, u32::from_le_bytes([r, g, b, 0]));
+        }
     }
 
     /// Keep the window out of sight until `reveal`, also while it is open: Windows shows a new window white until its picture is drawn.
@@ -386,6 +398,9 @@ mod imp {
     }
 
     pub fn cloak(_: Window) {}
+
+    /// The desktop draws the title bars.
+    pub fn color_frame(_: Window, _: [u8; 3], _: [u8; 3], _: [u8; 3]) {}
 
     pub fn uncloak(_: Window) {}
 
